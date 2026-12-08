@@ -1,0 +1,62 @@
+defmodule Glimpse.CatalogTest do
+  use ExUnit.Case, async: true
+
+  alias Glimpse.Catalog
+
+  defp names({:ok, entries}), do: Enum.map(entries, & &1.name)
+
+  test "entries describe every glimpse" do
+    image = Enum.find(Catalog.entries(), &(&1.name == "image"))
+
+    assert %{
+             name: "image",
+             description: description,
+             tags: tags,
+             args: ["path"],
+             options: [],
+             usage: "glimpse open image PATH [window options]"
+           } = image
+
+    assert description =~ "image"
+    assert "photo" in tags
+  end
+
+  test "entries list each glimpse's own switches as options" do
+    fake = Enum.find(Catalog.entries(), &(&1.name == "fake"))
+    assert fake.options == ["--delay"]
+    assert fake.usage == "glimpse open fake MODE [--delay] [window options]"
+  end
+
+  test "find matches tags, case-insensitively and allowing plurals" do
+    assert names(Catalog.find("photo")) == ["image"]
+    assert names(Catalog.find("PNG")) == ["image"]
+    assert names(Catalog.find("screenshots")) == ["image"]
+  end
+
+  test "find matches words in the description" do
+    assert names(Catalog.find("aspect ratio")) == ["image"]
+  end
+
+  test "find ignores words that match nothing" do
+    assert names(Catalog.find("show the user a photo")) == ["image"]
+  end
+
+  test "find ranks a name match over a tag match" do
+    # "image" is image's name; "test" is one of fake's tags.
+    assert names(Catalog.find("test image")) == ["image", "fake"]
+  end
+
+  test "find with only short and filler words is an error" do
+    assert {:error, _} = Catalog.find("a to show the user")
+  end
+
+  test "find returns an empty list when nothing matches" do
+    assert Catalog.find("hologram") == {:ok, []}
+  end
+
+  test "find needs at least one word" do
+    assert {:error, msg} = Catalog.find("")
+    assert msg =~ "find"
+    assert {:error, _} = Catalog.find("  -- ")
+  end
+end

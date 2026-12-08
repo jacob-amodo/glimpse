@@ -4,6 +4,22 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-08: Glimpses describe themselves; Claude finds them with `glimpse find`
+
+> **User prompt**
+> Make glimpses modular, each has a name, description, and tags. So Claude can find one easily
+
+**Context:** Claude had only `glimpse kinds` (name and arguments) to choose a glimpse, and every new glimpse had to be added to a list in `Glimpse.Kinds` and to the skill.
+**Options considered:**
+- Metadata in a separate file (JSON/YAML) per glimpse: editable without code, but can drift from the module.
+- Callbacks on the `Glimpse` behaviour: checked at compile time and by tests, one place per glimpse.
+- Search in the daemon (`{"op": "find"}`): one code path, but fails when the daemon is down.
+- Search in the CLI: works without the daemon; the escript holds the same modules.
+- Keep `kind/0` and add a display name: two names for one thing.
+**Decision:** The behaviour gains `name/0` (replaces `kind/0`; windows and requests still call the field `"kind"`), `description/0` and `tags/0`. `Glimpse.Kinds` finds every module declaring `@behaviour Glimpse`, sorted by name, and `Kinds.check/1` enforces the metadata (name format, non-blank description, unique lowercase one-word tags). `Glimpse.Catalog` serves `glimpse kinds` and `glimpse find WORDS` locally in the CLI; the daemon's `kinds` op is removed. `find` scores each query word by its best match (name 3, tag 2, description word 1, plurals allowed), ignores words under three letters and filler ("show", "the"), and returns best first.
+**Why:** Decided by Claude: metadata lives with the code it describes, adding a glimpse touches no shared file, and Claude can pick a glimpse before the daemon is running.
+**Revisit if:** there are enough glimpses that word matching picks the wrong one, or glimpses come from outside this repo.
+
 ## 2026-12-08: The project is called Glimpse
 
 > **User prompt**

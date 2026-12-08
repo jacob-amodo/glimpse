@@ -15,7 +15,14 @@ defmodule Glimpse.Test.FakeGlimpse do
   @modes ~w(ok error crash hang user_close)
 
   @impl true
-  def kind, do: "fake"
+  def name, do: "fake"
+
+  @impl true
+  def description,
+    do: "Test glimpse that draws nothing; its helper behaves as its mode parameter says."
+
+  @impl true
+  def tags, do: ~w(test fake)
 
   @impl true
   def helper, do: "fake-glimpse"

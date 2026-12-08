@@ -45,16 +45,25 @@ defmodule Glimpse.CLITest do
       assert CLI.parse(~w(list)) == {:request, %{"op" => "list"}}
       assert CLI.parse(~w(close image-3)) == {:request, %{"op" => "close", "id" => "image-3"}}
       assert CLI.parse(~w(close --all)) == {:request, %{"op" => "close_all"}}
-      assert CLI.parse(~w(kinds)) == {:request, %{"op" => "kinds"}}
       assert CLI.parse(~w(ping)) == {:request, %{"op" => "ping"}}
       assert {:error, _} = CLI.parse(~w(close))
       assert {:error, msg} = CLI.parse(~w(dance))
       assert msg =~ "dance"
     end
 
+    test "kinds and find are answered locally, from the catalog" do
+      assert {:local, entries} = CLI.parse(~w(kinds))
+      assert Enum.map(entries, & &1.name) == ["fake", "image"]
+      assert {:local, [%{name: "image"}]} = CLI.parse(~w(find a photo))
+      assert {:local, []} = CLI.parse(~w(find hologram))
+      assert {:error, msg} = CLI.parse(~w(find))
+      assert msg =~ "find"
+    end
+
     test "help" do
       assert {:help, text} = CLI.parse([])
       assert text =~ "open image"
+      assert text =~ "find WORDS"
       assert {:help, _} = CLI.parse(~w(help))
       assert {:help, _} = CLI.parse(~w(--help))
     end
@@ -94,6 +103,13 @@ defmodule Glimpse.CLITest do
     test "reports a missing daemon" do
       assert {1, out} = CLI.run(~w(ping))
       assert JSON.decode!(out)["error"] =~ "not running"
+    end
+
+    test "kinds and find need no daemon" do
+      assert {0, out} = CLI.run(~w(find photo))
+      assert [%{"name" => "image", "tags" => [_ | _]}] = JSON.decode!(out)
+      assert {0, out} = CLI.run(~w(kinds))
+      assert length(JSON.decode!(out)) == 2
     end
 
     test "help needs no daemon and exits 0" do

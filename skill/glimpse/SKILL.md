@@ -9,14 +9,27 @@ description: Show things to the user in borderless desktop windows on their Mac,
 desktop. A background daemon keeps track of them. Every command prints one
 line of JSON; exit status 1 means `{"error": "..."}`.
 
+## Pick a glimpse
+
+Each glimpse has a name, a description and tags. Find the one that fits what
+you want to show, then use its `usage` line:
+
+```bash
+glimpse find screenshot   # matching glimpses, best first: name, description, tags, usage
+glimpse kinds             # every glimpse
+```
+
+`find` takes plain words ("plot", "photo", "png"); `[]` means no glimpse fits.
+Both work without the daemon.
+
 ## Commands
 
 ```bash
-glimpse open image /abs/or/relative/path.png [--x X --y Y --width W --height H --on-top --title TEXT]
+glimpse open NAME ARGS... [--x X --y Y --width W --height H --on-top --title TEXT]
+glimpse open image /abs/or/relative/path.png       # e.g.
 glimpse list            # open windows: id, kind, title, frame, opened_at
 glimpse close ID
 glimpse close --all
-glimpse kinds           # glimpses and their arguments
 glimpse ping            # is the daemon running?
 ```
 

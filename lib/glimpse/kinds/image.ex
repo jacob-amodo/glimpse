@@ -12,7 +12,20 @@ defmodule Glimpse.Kinds.Image do
   @extensions ~w(.png .jpg .jpeg .gif .tif .tiff .bmp .heic .webp)
 
   @impl true
-  def kind, do: "image"
+  def name, do: "image"
+
+  @impl true
+  def description,
+    do:
+      "Shows one image file in a borderless window, scaled to fit while keeping " <>
+        "its aspect ratio. Use for photos, screenshots, plots, charts, renders and " <>
+        "diagrams saved as PNG, JPEG, GIF, TIFF, BMP, HEIC or WebP."
+
+  @impl true
+  def tags,
+    do:
+      ~w(image picture photo screenshot plot chart graph render diagram figure) ++
+        ~w(png jpeg jpg gif tiff bmp heic webp)
 
   @impl true
   def helper, do: "image-glimpse"

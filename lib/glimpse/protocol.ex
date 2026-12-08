@@ -5,21 +5,19 @@ defmodule Glimpse.Protocol do
   Requests (`"op"` selects the operation):
 
       {"op": "ping"}
-      {"op": "kinds"}
       {"op": "open", "kind": "image", "params": {"path": "/abs/a.png", "width": 400}}
       {"op": "list"}
       {"op": "close", "id": "image-7"}
       {"op": "close_all"}
 
   Responses are `{"ok": true, "result": ...}` or `{"ok": false, "error": "..."}`.
-  Results: ping `{"pong": true}`; kinds `[{"kind", "args"}]`; open a window
-  info; list a list of window infos; close `{"closed": id}`; close_all
+  Results: ping `{"pong": true}`; open a window info; list a list of window infos; close `{"closed": id}`; close_all
   `{"closed": count}`.
   """
 
   require Logger
 
-  alias Glimpse.{Kinds, Windows}
+  alias Glimpse.Windows
 
   @doc "Handles one request line and returns the response line, ending in a newline."
   @spec handle_line(binary()) :: nonempty_binary()
@@ -43,14 +41,6 @@ defmodule Glimpse.Protocol do
   end
 
   defp dispatch(%{"op" => "ping"}), do: {:ok, %{pong: true}}
-
-  defp dispatch(%{"op" => "kinds"}) do
-    {:ok,
-     Enum.map(
-       Kinds.all(),
-       &%{kind: &1.kind(), args: Enum.map(&1.cli_args(), fn {name, _type} -> name end)}
-     )}
-  end
 
   defp dispatch(%{"op" => "open", "kind" => kind} = request) when is_binary(kind) do
     case Map.get(request, "params", %{}) do

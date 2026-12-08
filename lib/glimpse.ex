@@ -10,20 +10,24 @@ defmodule Glimpse do
       socket; `Glimpse.Protocol` defines the requests.
     * `Glimpse.Windows`: open/list/close, one `Glimpse.Window` process per
       window.
-    * `Glimpse` (this module): the behaviour each glimpse kind implements,
-      with a native helper per kind (`native/`). `Glimpse.Kinds` lists them.
+    * `Glimpse` (this module): the behaviour each glimpse implements, with a
+      native helper per glimpse (`native/`). `Glimpse.Kinds` finds them;
+      `Glimpse.Catalog` lists and searches them by name, description and tags.
 
   ## The behaviour
 
-  This is the template for new glimpses. A glimpse kind is two things:
+  This is the template for new glimpses. A glimpse is two things:
 
-    * an Elixir module implementing this behaviour, which validates the
-      kind-specific parameters before any window is opened, and
+    * an Elixir module implementing this behaviour, which describes the
+      glimpse (name, description, tags) and validates its parameters before
+      any window is opened, and
     * a native helper executable (Swift, in `native/`) that draws the window.
 
-  To add a glimpse: implement this behaviour, add the module to
-  `Glimpse.Kinds`' default list, and add a helper whose `main.swift`
-  calls `GlimpseHost.run` (see `native/ImageGlimpse/main.swift`).
+  To add a glimpse: implement this behaviour in a module under
+  `lib/glimpse/kinds/` (`Glimpse.Kinds` finds it; nothing else to register),
+  add a helper whose `main.swift` calls `GlimpseHost.run` (see
+  `native/ImageGlimpse/main.swift`), and list the helper in `mix.exs`
+  under `:swift_helpers`. Ship it as its own pull request.
 
   ## Helper protocol (JSON lines)
 
@@ -47,8 +51,24 @@ defmodule Glimpse do
   @typedoc "How the CLI turns a positional argument into a parameter value."
   @type arg_type :: :string | :path | :number
 
-  @doc "Name used in requests and on the command line, e.g. `\"image\"`."
-  @callback kind() :: String.t()
+  @doc """
+  Unique name, used on the command line and as a window's `"kind"`: lowercase
+  letters, digits and hyphens, starting with a letter, e.g. `"image"`.
+  """
+  @callback name() :: String.t()
+
+  @doc """
+  One or two sentences for Claude: what the glimpse shows and when to use it.
+  Searched by `Glimpse.Catalog.find/1`.
+  """
+  @callback description() :: String.t()
+
+  @doc """
+  Lowercase search keywords: what it shows, file types, synonyms Claude might
+  search for (e.g. `["photo", "screenshot", "png"]`). At least one; no
+  duplicates. Searched by `Glimpse.Catalog.find/1`.
+  """
+  @callback tags() :: [String.t(), ...]
 
   @doc "File name of the native helper in the helper directory, e.g. `\"image-glimpse\"`."
   @callback helper() :: String.t()

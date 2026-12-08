@@ -69,7 +69,7 @@ defmodule Glimpse.Window do
          {:ok, frame} <- await_ready(port, ready_timeout()) do
       info = %{
         id: id,
-        kind: glimpse.kind(),
+        kind: glimpse.name(),
         title: Map.get(window, "title"),
         frame: frame,
         opened_at: DateTime.utc_now() |> DateTime.to_iso8601()

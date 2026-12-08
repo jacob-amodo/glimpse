@@ -16,11 +16,21 @@ Every change is judged against these four.
 | **Composition** | A glimpse is assembled from shared parts: the `GlimpseHost` window shell, its content view, `GlimpseFonts`. Several windows combine into one layout instead of special cases. |
 | **Modularity** | One goal per unit, contract first. Each glimpse is an Elixir module plus a Swift helper; units depend only on each other's contracts. |
 | **Reusability** | Shared code exists once (`GlimpseHost`, `GlimpseFonts`, `WindowOptions`, the protocol). A new glimpse supplies only its content. |
-| **Adaptability** | Nothing assumes one screen setup, kind or font: displays are measured at run time, glimpses are registered, the protocol takes new commands without breaking old ones. |
+| **Adaptability** | Nothing assumes one screen setup, kind or font: displays are measured at run time, glimpses are found at run time, the protocol takes new commands without breaking old ones. |
 
 ## Glimpses
 
-| Kind    | Shows | Arguments |
+Each glimpse describes itself with a **name**, a **description** and **tags**,
+so Claude can find the right one:
+
+```bash
+glimpse find screenshot   # glimpses matching the words, best first
+glimpse kinds             # every glimpse: name, description, tags, usage
+```
+
+Both answer from the CLI itself, without the daemon.
+
+| Name    | Shows | Arguments |
 | ------- | ----- | --------- |
 | `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
 
@@ -171,6 +181,9 @@ flowchart LR
         Registry["WindowRegistry<br/>id → info"] -.- W1
     end
 
+    CLI -->|"kinds, find<br/>(no daemon)"| Catalog["Catalog<br/>name, description, tags"]
+    Catalog -->|reads| Kinds
+
     W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-glimpse<br/>(Swift: GlimpseHost + ImageGlimpse)"]
     User((User)) -->|right-click Close, drag| Helper
 ```
@@ -190,10 +203,11 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/protocol.ex` | Request/response format and dispatch |
 | `lib/glimpse/windows.ex` | Window manager API: open, list, close |
 | `lib/glimpse/window.ex` | One window: owns the helper's port |
-| `lib/glimpse/window_options.ex` | Options every kind shares: position, size, on top, title |
+| `lib/glimpse/window_options.ex` | Options every glimpse shares: position, size, on top, title |
 | `lib/glimpse.ex` | Behaviour each glimpse implements; helper protocol |
-| `lib/glimpse/kinds.ex` | Registry of glimpse kinds |
-| `lib/glimpse/kinds/image.ex` | Image kind: validates the path |
+| `lib/glimpse/kinds.ex` | Registry: finds every `Glimpse` module, checks its metadata |
+| `lib/glimpse/kinds/image.ex` | Image glimpse: metadata, validates the path |
+| `lib/glimpse/catalog.ex` | `kinds` and `find`: metadata and word search |
 | `lib/glimpse/paths.ex` | Socket and helper locations |
 | `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers |
 | `native/Shared/GlimpseHost.swift` | Window shell shared by every helper |
@@ -209,17 +223,19 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 
 The image glimpse is the template. For a new glimpse, say `text`:
 
-1. **Elixir:** `lib/glimpse/kinds/text.ex` implementing
-   `Glimpse` (`kind/0`, `helper/0`, `cli_args/0`,
-   `cli_switches/0`, `validate/1`), and add it to the default list in
-   `lib/glimpse/kinds.ex`. Write its tests first, like
-   `test/glimpse/kinds/image_test.exs`.
+1. **Elixir:** `lib/glimpse/kinds/text.ex` implementing `Glimpse`:
+   `name/0`, `description/0` and `tags/0` (how Claude finds it: say what it
+   shows and when to use it, and tag it with the words Claude would search
+   for), plus `helper/0`, `cli_args/0`, `cli_switches/0` and `validate/1`.
+   Nothing to register: `Glimpse.Kinds` finds it, and its tests check the
+   metadata. Write its tests first, like `test/glimpse/kinds/image_test.exs`.
 2. **Swift:** `native/TextGlimpse/main.swift` that calls
    `GlimpseHost.run(TextContent.self) { content in ... }` and returns the view
    and its natural size. The host provides the window, drag, right-click Close
    and the protocol.
 3. **Build:** add `{"text-glimpse", "native/TextGlimpse"}` to `:swift_helpers`
    in `mix.exs`.
-4. **Docs:** a row in the table above, and the command in
-   `skill/glimpse/SKILL.md`.
+4. **Docs:** a row in the table above. The skill needs no change: Claude
+   finds the glimpse with `glimpse find`.
 5. **Install:** re-run `scripts/install-service.sh`.
+6. **Ship:** its own branch and pull request against `main`.

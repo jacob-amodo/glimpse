@@ -9,12 +9,14 @@ defmodule Glimpse.CLI do
       glimpse close ID
       glimpse close --all
       glimpse kinds
+      glimpse find WORDS...
       glimpse ping
 
+  `kinds` and `find` read `Glimpse.Catalog` and need no daemon.
   Exit status 0 on success, 1 on error (with `{"error": "..."}` on stdout).
   """
 
-  alias Glimpse.{Client, Kinds, Paths}
+  alias Glimpse.{Catalog, Client, Kinds, Paths}
 
   @window_switches [
     x: :float,
@@ -40,21 +42,29 @@ defmodule Glimpse.CLI do
          {:ok, result} <- Client.request(request, Paths.socket()) do
       {0, JSON.encode!(result)}
     else
+      {:local, result} -> {0, JSON.encode!(result)}
       {:help, text} -> {0, text}
       {:error, message} -> {1, JSON.encode!(%{error: message})}
     end
   end
 
   @doc """
-  Turns command-line arguments into a `Glimpse.Protocol` request,
-  without contacting the daemon.
+  Turns command-line arguments into a `Glimpse.Protocol` request, without
+  contacting the daemon. Commands that need no daemon (`kinds`, `find`)
+  return their result as `{:local, result}`.
   """
-  @spec parse([String.t()]) :: {:request, map()} | {:help, String.t()} | {:error, String.t()}
+  @spec parse([String.t()]) ::
+          {:request, map()} | {:local, term()} | {:help, String.t()} | {:error, String.t()}
   def parse(argv)
 
   def parse(help) when help in [[], ["help"], ["--help"], ["-h"]], do: {:help, help_text()}
   def parse(["list"]), do: {:request, %{"op" => "list"}}
-  def parse(["kinds"]), do: {:request, %{"op" => "kinds"}}
+  def parse(["kinds"]), do: {:local, Catalog.entries()}
+
+  def parse(["find" | words]) do
+    with {:ok, entries} <- Catalog.find(Enum.join(words, " ")), do: {:local, entries}
+  end
+
   def parse(["ping"]), do: {:request, %{"op" => "ping"}}
   def parse(["close", "--all"]), do: {:request, %{"op" => "close_all"}}
   def parse(["close", "-" <> _option]), do: {:error, "close takes a window id or --all"}
@@ -64,7 +74,7 @@ defmodule Glimpse.CLI do
   def parse(["open", kind | args]) do
     with {:ok, glimpse} <- Kinds.fetch(kind),
          {:ok, params} <- open_params(glimpse, args) do
-      {:request, %{"op" => "open", "kind" => kind, "params" => params}}
+      {:request, %{"op" => "open", "kind" => glimpse.name(), "params" => params}}
     end
   end
 
@@ -82,11 +92,11 @@ defmodule Glimpse.CLI do
     cond do
       invalid != [] ->
         {:error,
-         "invalid option(s) for #{glimpse.kind()}: #{Enum.map_join(invalid, ", ", &elem(&1, 0))}"}
+         "invalid option(s) for #{glimpse.name()}: #{Enum.map_join(invalid, ", ", &elem(&1, 0))}"}
 
       length(positional) != length(specs) ->
         {:error,
-         "#{glimpse.kind()} takes #{length(specs)} argument(s): #{Enum.map_join(specs, " ", &elem(&1, 0))}"}
+         "#{glimpse.name()} takes #{length(specs)} argument(s): #{Enum.map_join(specs, " ", &elem(&1, 0))}"}
 
       true ->
         with {:ok, values} <- convert_args(specs, positional) do
@@ -120,18 +130,10 @@ defmodule Glimpse.CLI do
     end
   end
 
-  defp usage_args(glimpse),
-    do: Enum.map_join(glimpse.cli_args(), " ", fn {name, _type} -> String.upcase(name) end)
-
-  defp kind_names, do: Enum.map_join(Kinds.all(), ", ", & &1.kind())
+  defp kind_names, do: Enum.map_join(Kinds.all(), ", ", & &1.name())
 
   defp help_text do
-    kinds =
-      Enum.map_join(
-        Kinds.all(),
-        "\n",
-        &"  glimpse open #{&1.kind()} #{usage_args(&1)} [window options]"
-      )
+    kinds = Enum.map_join(Catalog.entries(), "\n", &"  #{&1.usage}")
 
     """
     glimpse: show things to the user in borderless windows.
@@ -140,7 +142,8 @@ defmodule Glimpse.CLI do
       glimpse list               open windows, as JSON
       glimpse close ID           close one window
       glimpse close --all        close every window
-      glimpse kinds              glimpses and their arguments
+      glimpse kinds              every glimpse: name, description, tags, usage
+      glimpse find WORDS         glimpses matching what you want to show, best first
       glimpse ping               check the daemon is running
 
     Window options (screen points, origin top-left of the main screen):
