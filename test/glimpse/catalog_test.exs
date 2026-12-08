@@ -24,13 +24,19 @@ defmodule Glimpse.CatalogTest do
   test "entries list each glimpse's own switches as options" do
     fake = Enum.find(Catalog.entries(), &(&1.name == "fake"))
     assert fake.options == ["--delay"]
-    assert fake.usage == "glimpse open fake MODE [--delay] [window options]"
+    assert fake.usage == "glimpse open fake MODE [--delay DELAY] [window options]"
   end
 
   test "find matches tags, case-insensitively and allowing plurals" do
     assert names(Catalog.find("photo")) == ["image"]
     assert names(Catalog.find("PNG")) == ["image"]
     assert names(Catalog.find("screenshots")) == ["image"]
+  end
+
+  test "web pages with custom CSS find the web glimpse" do
+    assert {:ok, [%{name: "web", usage: usage} | _]} = Catalog.find("styled website")
+    assert usage == "glimpse open web URL [--css CSS] [--style STYLE] [window options]"
+    assert names(Catalog.find("html css")) == ["web"]
   end
 
   test "find matches words in the description" do

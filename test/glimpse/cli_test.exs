@@ -25,6 +25,16 @@ defmodule Glimpse.CLITest do
       assert path == Path.expand("pic.png")
     end
 
+    test "open keeps URLs and expands paths, in arguments and :path switches" do
+      {:request, %{"params" => params}} =
+        CLI.parse(["open", "web", "https://example.com/a", "--style", "h1 {}"])
+
+      assert params == %{"url" => "https://example.com/a", "style" => "h1 {}"}
+
+      {:request, %{"params" => params}} = CLI.parse(~w(open web page.html --css theme.css))
+      assert params == %{"url" => Path.expand("page.html"), "css" => Path.expand("theme.css")}
+    end
+
     test "open accepts the kind's own switches" do
       {:request, %{"params" => params}} = CLI.parse(~w(open fake ok --delay 1))
       assert params == %{"mode" => "ok", "delay" => 1.0}
@@ -53,7 +63,7 @@ defmodule Glimpse.CLITest do
 
     test "kinds and find are answered locally, from the catalog" do
       assert {:local, entries} = CLI.parse(~w(kinds))
-      assert Enum.map(entries, & &1.name) == ["fake", "image"]
+      assert Enum.map(entries, & &1.name) == ["fake", "image", "web"]
       assert {:local, [%{name: "image"}]} = CLI.parse(~w(find a photo))
       assert {:local, []} = CLI.parse(~w(find hologram))
       assert {:error, msg} = CLI.parse(~w(find))
@@ -109,7 +119,7 @@ defmodule Glimpse.CLITest do
       assert {0, out} = CLI.run(~w(find photo))
       assert [%{"name" => "image", "tags" => [_ | _]}] = JSON.decode!(out)
       assert {0, out} = CLI.run(~w(kinds))
-      assert length(JSON.decode!(out)) == 2
+      assert length(JSON.decode!(out)) == 3
     end
 
     test "help needs no daemon and exits 0" do

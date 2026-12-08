@@ -53,13 +53,14 @@ defmodule Glimpse.Catalog do
 
   defp entry(glimpse) do
     args = Enum.map(glimpse.cli_args(), fn {name, _type} -> name end)
-    options = Enum.map(glimpse.cli_switches(), fn {key, _type} -> switch(key) end)
+    switches = glimpse.cli_switches()
+    options = Enum.map(switches, fn {key, _type} -> switch(key) end)
 
     usage =
       Enum.join(
         ["glimpse open", glimpse.name()] ++
           Enum.map(args, &String.upcase/1) ++
-          Enum.map(options, &"[#{&1}]") ++ ["[window options]"],
+          Enum.map(switches, &"[#{switch_usage(&1)}]") ++ ["[window options]"],
         " "
       )
 
@@ -74,6 +75,9 @@ defmodule Glimpse.Catalog do
   end
 
   defp switch(key), do: "--" <> String.replace(Atom.to_string(key), "_", "-")
+
+  defp switch_usage({key, type}) when type in [:boolean, :count], do: switch(key)
+  defp switch_usage({key, _type}), do: "#{switch(key)} #{String.upcase(Atom.to_string(key))}"
 
   defp score(glimpse, query_words) do
     description_words = words(glimpse.description())

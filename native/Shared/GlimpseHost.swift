@@ -43,22 +43,25 @@ private struct Config<Content: Decodable>: Decodable {
 }
 
 /// Borderless windows can't become key by default; allowing it lets the
-/// right-click menu and keyboard work. Any left-drag moves the window.
+/// right-click menu and keyboard work. Any left-drag moves the window, and a
+/// right-click (or control-click) shows the window's menu, whatever view is
+/// under the mouse, so content views such as web views can't replace it.
 private final class GlimpseWindow: NSWindow {
+    var contextMenu: NSMenu?
+
     override var canBecomeKey: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown {
+        let isContextClick = event.type == .rightMouseDown
+            || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+        if isContextClick, let menu = contextMenu, let view = contentView {
+            NSMenu.popUpContextMenu(menu, with: event, for: view)
+        } else if event.type == .leftMouseDown {
             performDrag(with: event)
         } else {
             super.sendEvent(event)
         }
     }
-}
-
-/// Fills the window, holds the kind's view and owns the right-click menu.
-private final class ContainerView: NSView {
-    override func menu(for event: NSEvent) -> NSMenu? { menu }
 }
 
 enum GlimpseHost {
@@ -109,8 +112,9 @@ enum GlimpseHost {
         window.title = config.window.title ?? ""
         window.collectionBehavior = [.canJoinAllSpaces]
 
-        let container = ContainerView(frame: NSRect(origin: .zero, size: size))
-        container.menu = closeMenu()
+        window.contextMenu = closeMenu()
+
+        let container = NSView(frame: NSRect(origin: .zero, size: size))
         content.view.frame = container.bounds
         content.view.autoresizingMask = [.width, .height]
         container.addSubview(content.view)

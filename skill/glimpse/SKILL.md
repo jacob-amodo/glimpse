@@ -1,6 +1,6 @@
 ---
 name: glimpse
-description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions - or when the user asks to display, show, pop up, put on screen, list or close a glimpse (a display window). Not for images the user already has open.
+description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image or web page would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions, a website or HTML report (optionally restyled with custom CSS) - or when the user asks to display, show, pop up, put on screen, list or close a glimpse (a display window). Not for images the user already has open.
 ---
 
 # glimpse
@@ -42,7 +42,9 @@ Without a size the window takes the image's natural size, shrunk to fit 80 %
 of the screen; give only `--width` or `--height` to keep the aspect ratio.
 Without a position it is centred.
 
-Images: PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP.
+Images: PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP. Web: http(s) URLs or local
+files (HTML, SVG, PDF); `--css FILE` / `--style "CSS"` restyle the page (add
+`!important` to beat the page's own `!important` rules).
 
 ## Managing windows
 

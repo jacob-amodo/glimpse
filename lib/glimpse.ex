@@ -48,8 +48,12 @@ defmodule Glimpse do
   Frames are in screen points, origin at the top-left of the main screen.
   """
 
-  @typedoc "How the CLI turns a positional argument into a parameter value."
-  @type arg_type :: :string | :path | :number
+  @typedoc """
+  How the CLI turns a positional argument into a parameter value. `:path` is
+  expanded against the caller's working directory; `:url` is kept as given if
+  it has a scheme (`https:`, `file:`), otherwise expanded like a path.
+  """
+  @type arg_type :: :string | :path | :url | :number
 
   @doc """
   Unique name, used on the command line and as a window's `"kind"`: lowercase
@@ -79,10 +83,13 @@ defmodule Glimpse do
   """
   @callback cli_args() :: [{String.t(), arg_type()}]
 
-  @typedoc "`OptionParser` switch types, as given to its `:strict` option."
-  @type switch_type :: :boolean | :count | :integer | :float | :string
+  @typedoc """
+  `OptionParser` switch types, as given to its `:strict` option, plus `:path`:
+  a string expanded against the caller's working directory.
+  """
+  @type switch_type :: :boolean | :count | :integer | :float | :string | :path
 
-  @doc "Extra command-line switches for this kind (e.g. `[font_size: :float]`)."
+  @doc "Extra command-line switches for this glimpse (e.g. `[font_size: :float]`)."
   @callback cli_switches() :: [{atom(), switch_type()}]
 
   @doc """

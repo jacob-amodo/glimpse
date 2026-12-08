@@ -11,7 +11,10 @@ defmodule Glimpse.MixProject do
       compilers: Mix.compilers() ++ [:swift],
       # Native window helpers: executable name => source folder. Every helper is
       # also compiled with native/Shared. See Mix.Tasks.Compile.Swift.
-      swift_helpers: [{"image-glimpse", "native/ImageGlimpse"}],
+      swift_helpers: [
+        {"image-glimpse", "native/ImageGlimpse"},
+        {"web-glimpse", "native/WebGlimpse"}
+      ],
       escript: [main_module: Glimpse.CLI, path: "_build/escript/glimpse", app: nil],
       releases: [glimpse: [include_executables_for: [:unix]]],
       elixirc_options: [warnings_as_errors: true],
