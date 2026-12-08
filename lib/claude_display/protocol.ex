@@ -19,7 +19,7 @@ defmodule ClaudeDisplay.Protocol do
 
   require Logger
 
-  alias ClaudeDisplay.{Displays, Windows}
+  alias ClaudeDisplay.{Glimpses, Windows}
 
   @doc "Handles one request line and returns the response line, ending in a newline."
   @spec handle_line(binary()) :: nonempty_binary()
@@ -47,7 +47,7 @@ defmodule ClaudeDisplay.Protocol do
   defp dispatch(%{"op" => "kinds"}) do
     {:ok,
      Enum.map(
-       Displays.all(),
+       Glimpses.all(),
        &%{kind: &1.kind(), args: Enum.map(&1.cli_args(), fn {name, _type} -> name end)}
      )}
   end

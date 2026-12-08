@@ -22,7 +22,7 @@ defmodule ClaudeDisplay.ImageHelperGuiTest do
   end
 
   defp run_helper(config) do
-    helper = Application.app_dir(:claude_display, "priv/native/bin/image-display")
+    helper = Application.app_dir(:claude_display, "priv/native/bin/image-glimpse")
     assert File.exists?(helper), "build the helper first: mix compile"
 
     port =

@@ -1,16 +1,16 @@
-defmodule ClaudeDisplay.Display do
+defmodule ClaudeDisplay.Glimpse do
   @moduledoc """
-  Behaviour every display kind implements. This is the template for new kinds.
+  Behaviour every glimpse implements. This is the template for new glimpses.
 
-  A display kind is two things:
+  A glimpse is two things:
 
     * an Elixir module implementing this behaviour, which validates the
       kind-specific parameters before any window is opened, and
     * a native helper executable (Swift, in `native/`) that draws the window.
 
-  To add a kind: implement this behaviour, add the module to
-  `ClaudeDisplay.Displays`' default list, and add a helper whose `main.swift`
-  calls `DisplayHost.run` (see `native/ImageDisplay/main.swift`).
+  To add a glimpse: implement this behaviour, add the module to
+  `ClaudeDisplay.Glimpses`' default list, and add a helper whose `main.swift`
+  calls `GlimpseHost.run` (see `native/ImageGlimpse/main.swift`).
 
   ## Helper protocol (JSON lines)
 
@@ -37,7 +37,7 @@ defmodule ClaudeDisplay.Display do
   @doc "Name used in requests and on the command line, e.g. `\"image\"`."
   @callback kind() :: String.t()
 
-  @doc "File name of the native helper in the helper directory, e.g. `\"image-display\"`."
+  @doc "File name of the native helper in the helper directory, e.g. `\"image-glimpse\"`."
   @callback helper() :: String.t()
 
   @doc """

@@ -1,7 +1,7 @@
 # ClaudeDisplay
 
-Display tools Claude calls through a skill: native, borderless macOS windows
-that show the user something. Claude opens, lists and closes them with the
+Glimpses: native, borderless macOS windows Claude opens through a skill to
+show the user something. Claude opens, lists and closes them with the
 `claude-display` command; the user can drag a window to move it, and close it
 from its right-click menu.
 
@@ -13,21 +13,21 @@ Every change is judged against these four.
 
 | Principle | In this repo |
 | --- | --- |
-| **Composition** | A display is assembled from shared parts: the `DisplayHost` window shell, a kind's content view, `DisplayFonts`. Several windows combine into one layout instead of special cases. |
-| **Modularity** | One goal per unit, contract first. Each kind is an Elixir module plus a Swift helper; units depend only on each other's contracts. |
-| **Reusability** | Shared code exists once (`DisplayHost`, `DisplayFonts`, `WindowOptions`, the protocol). A new kind supplies only its content. |
-| **Adaptability** | Nothing assumes one screen setup, kind or font: displays are measured at run time, kinds are registered, the protocol takes new commands without breaking old ones. |
+| **Composition** | A glimpse is assembled from shared parts: the `GlimpseHost` window shell, its content view, `GlimpseFonts`. Several windows combine into one layout instead of special cases. |
+| **Modularity** | One goal per unit, contract first. Each glimpse is an Elixir module plus a Swift helper; units depend only on each other's contracts. |
+| **Reusability** | Shared code exists once (`GlimpseHost`, `GlimpseFonts`, `WindowOptions`, the protocol). A new glimpse supplies only its content. |
+| **Adaptability** | Nothing assumes one screen setup, kind or font: displays are measured at run time, glimpses are registered, the protocol takes new commands without breaking old ones. |
 
-## Display tools
+## Glimpses
 
 | Kind    | Shows | Arguments |
 | ------- | ----- | --------- |
 | `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
 
 `image` is the basic tool and the template for the others (see
-[Adding a display kind](#adding-a-display-kind)).
+[Adding a glimpse](#adding-a-glimpse)).
 
-### Image display
+### Image glimpse
 
 A borderless window containing an image. Right-click brings up a menu with
 **Close**. Claude mostly manages these windows itself: it gives each a title,
@@ -51,11 +51,11 @@ otherwise it goes behind whichever app the user clicks next.
 
 ### Fonts
 
-Titles and subtitles in display windows use **Draft Extended**
+Titles and subtitles in glimpses use **Draft Extended**
 (`priv/fonts/DraftExtended-Regular.otf`), a font traced from Nebiolo's 1952
 Microgramma Extended specimen in the Fonts project. It has capitals, figures and
-basic punctuation only, so Swift code gets it through `DisplayFonts.title(size:)`
-and upper-cases text with `DisplayFonts.titleText(_:)`. Re-copy the `.otf` from
+basic punctuation only, so Swift code gets it through `GlimpseFonts.title(size:)`
+and upper-cases text with `GlimpseFonts.titleText(_:)`. Re-copy the `.otf` from
 the Fonts project when it changes.
 
 ## Install (daemon, CLI and skill)
@@ -124,7 +124,7 @@ mix test --only gui    # drives the real Swift helper: opens windows briefly
 mix check              # format check, warnings-as-errors compile, Credo, Dialyzer, tests
 ```
 
-Tests use a fake helper (`test/support/bin/fake-display`), so they run without
+Tests use a fake helper (`test/support/bin/fake-glimpse`), so they run without
 a screen. To try the daemon without installing it, run it on another socket:
 
 ```sh
@@ -165,13 +165,13 @@ flowchart LR
 
     subgraph Daemon["Daemon: OTP release under launchd"]
         Server["SocketServer<br/>+ Protocol"] --> Windows["Windows<br/>(open/list/close)"]
-        Windows -->|validate| Displays["Displays registry<br/>Display behaviour<br/>Displays.Image"]
+        Windows -->|validate| Glimpses["Glimpses registry<br/>Glimpse behaviour<br/>Glimpses.Image"]
         Windows -->|start_child| Sup["WindowSupervisor"]
         Sup --> W1["Window<br/>(one per window)"]
         Registry["WindowRegistry<br/>id → info"] -.- W1
     end
 
-    W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-display<br/>(Swift: DisplayHost + ImageDisplay)"]
+    W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-glimpse<br/>(Swift: GlimpseHost + ImageGlimpse)"]
     User((User)) -->|right-click Close, drag| Helper
 ```
 
@@ -180,7 +180,7 @@ process, which starts the helper and waits for its `ready` event (with the
 actual frame). If the user closes the window, the helper exits and the
 `Window` process ends with it. If the daemon dies, each helper sees end of
 stdin and closes, so no window outlives its daemon. The helper protocol is
-documented in [lib/claude_display/display.ex](lib/claude_display/display.ex).
+documented in [lib/claude_display/glimpse.ex](lib/claude_display/glimpse.ex).
 
 | Path | Purpose |
 | ---- | ------- |
@@ -191,34 +191,34 @@ documented in [lib/claude_display/display.ex](lib/claude_display/display.ex).
 | `lib/claude_display/windows.ex` | Window manager API: open, list, close |
 | `lib/claude_display/window.ex` | One window: owns the helper's port |
 | `lib/claude_display/window_options.ex` | Options every kind shares: position, size, on top, title |
-| `lib/claude_display/display.ex` | Behaviour each display kind implements; helper protocol |
-| `lib/claude_display/displays.ex` | Registry of display kinds |
-| `lib/claude_display/displays/image.ex` | Image kind: validates the path |
+| `lib/claude_display/glimpse.ex` | Behaviour each glimpse implements; helper protocol |
+| `lib/claude_display/glimpses.ex` | Registry of glimpses |
+| `lib/claude_display/glimpses/image.ex` | Image kind: validates the path |
 | `lib/claude_display/paths.ex` | Socket and helper locations |
 | `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers |
-| `native/Shared/DisplayHost.swift` | Window shell shared by every helper |
-| `native/Shared/DisplayFonts.swift` | House fonts: loads the title font for every helper |
-| `native/ImageDisplay/main.swift` | Image helper |
+| `native/Shared/GlimpseHost.swift` | Window shell shared by every helper |
+| `native/Shared/GlimpseFonts.swift` | House fonts: loads the title font for every helper |
+| `native/ImageGlimpse/main.swift` | Image helper |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/claude-display` | CLI wrapper: runs the escript with the pinned Erlang |
 | `skill/claude-display/SKILL.md` | The skill that tells Claude how to use the tools |
 | `scripts/` | Install and uninstall the LaunchAgent, CLI link and skill |
-| `test/support/` | Fake display kind and helper for tests |
+| `test/support/` | Fake glimpse and helper for tests |
 
-## Adding a display kind
+## Adding a glimpse
 
-Image display is the template. For a new kind, say `text`:
+The image glimpse is the template. For a new glimpse, say `text`:
 
-1. **Elixir:** `lib/claude_display/displays/text.ex` implementing
-   `ClaudeDisplay.Display` (`kind/0`, `helper/0`, `cli_args/0`,
+1. **Elixir:** `lib/claude_display/glimpses/text.ex` implementing
+   `ClaudeDisplay.Glimpse` (`kind/0`, `helper/0`, `cli_args/0`,
    `cli_switches/0`, `validate/1`), and add it to the default list in
-   `lib/claude_display/displays.ex`. Write its tests first, like
-   `test/claude_display/displays/image_test.exs`.
-2. **Swift:** `native/TextDisplay/main.swift` that calls
-   `DisplayHost.run(TextContent.self) { content in ... }` and returns the view
+   `lib/claude_display/glimpses.ex`. Write its tests first, like
+   `test/claude_display/glimpses/image_test.exs`.
+2. **Swift:** `native/TextGlimpse/main.swift` that calls
+   `GlimpseHost.run(TextContent.self) { content in ... }` and returns the view
    and its natural size. The host provides the window, drag, right-click Close
    and the protocol.
-3. **Build:** add `{"text-display", "native/TextDisplay"}` to `:swift_helpers`
+3. **Build:** add `{"text-glimpse", "native/TextGlimpse"}` to `:swift_helpers`
    in `mix.exs`.
 4. **Docs:** a row in the table above, and the command in
    `skill/claude-display/SKILL.md`.

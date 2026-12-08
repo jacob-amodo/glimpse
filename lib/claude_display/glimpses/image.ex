@@ -1,13 +1,13 @@
-defmodule ClaudeDisplay.Displays.Image do
+defmodule ClaudeDisplay.Glimpses.Image do
   @moduledoc """
-  Image display: a borderless window showing one image file, scaled to the
+  Image glimpse: a borderless window showing one image file, scaled to the
   window while keeping its aspect ratio.
 
   Parameters: `"path"` (required), an absolute path to an existing PNG, JPEG,
   GIF, TIFF, BMP, HEIC or WebP file.
   """
 
-  @behaviour ClaudeDisplay.Display
+  @behaviour ClaudeDisplay.Glimpse
 
   @extensions ~w(.png .jpg .jpeg .gif .tif .tiff .bmp .heic .webp)
 
@@ -15,7 +15,7 @@ defmodule ClaudeDisplay.Displays.Image do
   def kind, do: "image"
 
   @impl true
-  def helper, do: "image-display"
+  def helper, do: "image-glimpse"
 
   @impl true
   def cli_args, do: [{"path", :path}]

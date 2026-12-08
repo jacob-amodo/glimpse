@@ -1,6 +1,6 @@
 defmodule ClaudeDisplay.WindowOptions do
   @moduledoc """
-  Window parameters shared by every display kind: position, size, stacking and
+  Window parameters shared by every glimpse: position, size, stacking and
   title. Coordinates and sizes are in screen points; `x`/`y` place the window's
   top-left corner relative to the top-left of the main screen.
 

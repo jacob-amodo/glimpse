@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fake display helper for tests; see ClaudeDisplay.Test.FakeDisplay.
+# Fake glimpse helper for tests; see ClaudeDisplay.Test.FakeGlimpse.
 read -r config || exit 2
 mode=$(printf '%s' "$config" | sed -n 's/.*"mode":"\([a-z_]*\)".*/\1/p')
 ready='{"event":"ready","frame":{"x":10,"y":20,"width":300,"height":200}}'

@@ -1,4 +1,4 @@
-// DisplayFonts: the house fonts for text in display windows.
+// GlimpseFonts: the house fonts for text in glimpses.
 //
 // Titles and subtitles use Draft Extended, a capitals-only font traced from
 // Nebiolo's 1952 Microgramma Extended specimen (source: the Fonts project).
@@ -7,12 +7,12 @@
 import AppKit
 import CoreText
 
-enum DisplayFonts {
+enum GlimpseFonts {
     /// PostScript name of the title/subtitle font.
     static let titleFontName = "DraftExtended-Regular"
     private static let titleFontFile = "DraftExtended-Regular.otf"
 
-    /// Registers the bundled fonts for this process; DisplayHost.run calls it.
+    /// Registers the bundled fonts for this process; GlimpseHost.run calls it.
     /// Returns false if the file is missing or unreadable.
     @discardableResult
     static func register() -> Bool {

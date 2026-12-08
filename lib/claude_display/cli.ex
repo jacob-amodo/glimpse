@@ -8,13 +8,13 @@ defmodule ClaudeDisplay.CLI do
       claude-display list
       claude-display close ID
       claude-display close --all
-      claude-display kinds
+      claude-glimpses
       claude-display ping
 
   Exit status 0 on success, 1 on error (with `{"error": "..."}` on stdout).
   """
 
-  alias ClaudeDisplay.{Client, Displays, Paths}
+  alias ClaudeDisplay.{Client, Glimpses, Paths}
 
   @window_switches [
     x: :float,
@@ -62,31 +62,31 @@ defmodule ClaudeDisplay.CLI do
   def parse(["close" | _rest]), do: {:error, "close takes a window id or --all"}
 
   def parse(["open", kind | args]) do
-    with {:ok, display} <- Displays.fetch(kind),
-         {:ok, params} <- open_params(display, args) do
+    with {:ok, glimpse} <- Glimpses.fetch(kind),
+         {:ok, params} <- open_params(glimpse, args) do
       {:request, %{"op" => "open", "kind" => kind, "params" => params}}
     end
   end
 
-  def parse(["open"]), do: {:error, "open needs a display kind: #{kind_names()}"}
+  def parse(["open"]), do: {:error, "open needs a glimpse: #{kind_names()}"}
 
   def parse([command | _rest]),
     do: {:error, "unknown command #{inspect(command)}; see `claude-display help`"}
 
-  defp open_params(display, args) do
+  defp open_params(glimpse, args) do
     {options, positional, invalid} =
-      OptionParser.parse(args, strict: @window_switches ++ display.cli_switches())
+      OptionParser.parse(args, strict: @window_switches ++ glimpse.cli_switches())
 
-    specs = display.cli_args()
+    specs = glimpse.cli_args()
 
     cond do
       invalid != [] ->
         {:error,
-         "invalid option(s) for #{display.kind()}: #{Enum.map_join(invalid, ", ", &elem(&1, 0))}"}
+         "invalid option(s) for #{glimpse.kind()}: #{Enum.map_join(invalid, ", ", &elem(&1, 0))}"}
 
       length(positional) != length(specs) ->
         {:error,
-         "#{display.kind()} takes #{length(specs)} argument(s): #{Enum.map_join(specs, " ", &elem(&1, 0))}"}
+         "#{glimpse.kind()} takes #{length(specs)} argument(s): #{Enum.map_join(specs, " ", &elem(&1, 0))}"}
 
       true ->
         with {:ok, values} <- convert_args(specs, positional) do
@@ -120,15 +120,15 @@ defmodule ClaudeDisplay.CLI do
     end
   end
 
-  defp usage_args(display),
-    do: Enum.map_join(display.cli_args(), " ", fn {name, _type} -> String.upcase(name) end)
+  defp usage_args(glimpse),
+    do: Enum.map_join(glimpse.cli_args(), " ", fn {name, _type} -> String.upcase(name) end)
 
-  defp kind_names, do: Enum.map_join(Displays.all(), ", ", & &1.kind())
+  defp kind_names, do: Enum.map_join(Glimpses.all(), ", ", & &1.kind())
 
   defp help_text do
     kinds =
       Enum.map_join(
-        Displays.all(),
+        Glimpses.all(),
         "\n",
         &"  claude-display open #{&1.kind()} #{usage_args(&1)} [window options]"
       )
@@ -140,7 +140,7 @@ defmodule ClaudeDisplay.CLI do
       claude-display list               open windows, as JSON
       claude-display close ID           close one window
       claude-display close --all        close every window
-      claude-display kinds              display kinds and their arguments
+      claude-glimpses              glimpses and their arguments
       claude-display ping               check the daemon is running
 
     Window options (screen points, origin top-left of the main screen):

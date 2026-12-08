@@ -1,11 +1,11 @@
 ---
 name: claude-display
-description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions - or when the user asks to display, show, pop up, put on screen, list or close a display window. Not for images the user already has open.
+description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions - or when the user asks to display, show, pop up, put on screen, list or close a glimpse (a display window). Not for images the user already has open.
 ---
 
 # claude-display
 
-`claude-display` opens native, borderless windows that the user sees on their
+`claude-display` opens glimpses: native, borderless windows that the user sees on their
 desktop. A background daemon keeps track of them. Every command prints one
 line of JSON; exit status 1 means `{"error": "..."}`.
 
@@ -16,7 +16,7 @@ claude-display open image /abs/or/relative/path.png [--x X --y Y --width W --hei
 claude-display list            # open windows: id, kind, title, frame, opened_at
 claude-display close ID
 claude-display close --all
-claude-display kinds           # display kinds and their arguments
+claude-glimpses           # glimpses and their arguments
 claude-display ping            # is the daemon running?
 ```
 

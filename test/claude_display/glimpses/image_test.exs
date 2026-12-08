@@ -1,7 +1,7 @@
-defmodule ClaudeDisplay.Displays.ImageTest do
+defmodule ClaudeDisplay.Glimpses.ImageTest do
   use ExUnit.Case, async: true
 
-  alias ClaudeDisplay.Displays.Image
+  alias ClaudeDisplay.Glimpses.Image
 
   @moduletag :tmp_dir
 

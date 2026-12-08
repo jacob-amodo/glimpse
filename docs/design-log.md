@@ -4,6 +4,20 @@ Hard decisions for ClaudeDisplay, newest first. Kept in the repo because no
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-08: "Glimpse" names the display units
+
+> **User prompt**
+> We need a modern word for widget
+
+> **User prompt**
+> I know. A 'glipmse'.
+
+**Context:** "Display kind" was clumsy and clashed with "display" meaning a monitor.
+**Options considered:** card, tile, panel, pane, view (all overloaded in UI code); glimpse (short, says it is brief).
+**Decision:** A display unit is a **glimpse**. `ClaudeDisplay.Glimpse` (behaviour), `ClaudeDisplay.Glimpses` (registry), `Glimpses.Image`; helpers `image-glimpse`, Swift `GlimpseHost`/`GlimpseFonts`. A glimpse's type stays `kind` ("image"). The product, CLI, repo and `Window`/`Windows` (OS windows) keep their names.
+**Why:** The user chose it.
+**Revisit if:** the product itself is renamed.
+
 ## 2026-12-08: Draft Extended (Microgramma) is the title and subtitle font
 
 > **User prompt**

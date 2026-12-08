@@ -5,7 +5,7 @@ defmodule ClaudeDisplay.Windows do
   `ClaudeDisplay.WindowRegistry`.
   """
 
-  alias ClaudeDisplay.{Displays, Window, WindowOptions}
+  alias ClaudeDisplay.{Glimpses, Window, WindowOptions}
 
   @registry ClaudeDisplay.WindowRegistry
   @supervisor ClaudeDisplay.WindowSupervisor
@@ -19,12 +19,12 @@ defmodule ClaudeDisplay.Windows do
   def open(kind, params) when is_binary(kind) and is_map(params) do
     {window_params, content_params} = WindowOptions.split(params)
 
-    with {:ok, display} <- Displays.fetch(kind),
+    with {:ok, glimpse} <- Glimpses.fetch(kind),
          {:ok, window} <- WindowOptions.validate(window_params),
-         {:ok, content} <- display.validate(content_params) do
+         {:ok, content} <- glimpse.validate(content_params) do
       id = "#{kind}-#{System.unique_integer([:positive, :monotonic])}"
 
-      case DynamicSupervisor.start_child(@supervisor, {Window, {id, display, window, content}}) do
+      case DynamicSupervisor.start_child(@supervisor, {Window, {id, glimpse, window, content}}) do
         {:ok, pid} -> {:ok, info!(pid, id)}
         {:error, {:shutdown, message}} -> {:error, message}
         {:error, reason} -> {:error, "could not open window: #{inspect(reason)}"}

@@ -11,7 +11,7 @@ defmodule ClaudeDisplay.MixProject do
       compilers: Mix.compilers() ++ [:swift],
       # Native window helpers: executable name => source folder. Every helper is
       # also compiled with native/Shared. See Mix.Tasks.Compile.Swift.
-      swift_helpers: [{"image-display", "native/ImageDisplay"}],
+      swift_helpers: [{"image-glimpse", "native/ImageGlimpse"}],
       escript: [main_module: ClaudeDisplay.CLI, path: "_build/escript/claude-display", app: nil],
       releases: [claude_display: [include_executables_for: [:unix]]],
       elixirc_options: [warnings_as_errors: true],

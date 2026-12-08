@@ -1,23 +1,23 @@
-// DisplayHost: the window shell every display helper shares.
+// GlimpseHost: the window shell every glimpse helper shares.
 //
-// A helper's main.swift calls `DisplayHost.run(Content.self) { content in ... }`
+// A helper's main.swift calls `GlimpseHost.run(Content.self) { content in ... }`
 // with a closure that builds the view for its decoded content. The host does
 // the rest: reads the config line from stdin, opens a borderless window that
 // can be dragged and closed from a right-click menu, reports events on stdout
 // and obeys commands from stdin. The protocol is documented in
-// lib/claude_display/display.ex.
+// lib/claude_display/glimpse.ex.
 
 import AppKit
 import Foundation
 
-/// What a display kind gives the host: its view and its natural size in points.
-struct DisplayContent {
+/// What a glimpse gives the host: its view and its natural size in points.
+struct GlimpseContent {
     let view: NSView
     let naturalSize: NSSize
 }
 
 /// A failure the helper reports to the daemon as an `error` event.
-struct DisplayError: Error {
+struct GlimpseError: Error {
     let message: String
     init(_ message: String) { self.message = message }
 }
@@ -44,7 +44,7 @@ private struct Config<Content: Decodable>: Decodable {
 
 /// Borderless windows can't become key by default; allowing it lets the
 /// right-click menu and keyboard work. Any left-drag moves the window.
-private final class DisplayWindow: NSWindow {
+private final class GlimpseWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
@@ -61,11 +61,11 @@ private final class ContainerView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? { menu }
 }
 
-enum DisplayHost {
+enum GlimpseHost {
     /// Runs the helper. Never returns: exits when the window closes.
     static func run<Content: Decodable>(
         _ contentType: Content.Type,
-        makeContent: (Content) throws -> DisplayContent
+        makeContent: (Content) throws -> GlimpseContent
     ) -> Never {
         guard let line = readLine(), let data = line.data(using: .utf8) else {
             fail("no config on stdin")
@@ -79,12 +79,12 @@ enum DisplayHost {
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        DisplayFonts.register()
+        GlimpseFonts.register()
 
-        let content: DisplayContent
+        let content: GlimpseContent
         do {
             content = try makeContent(config.content)
-        } catch let error as DisplayError {
+        } catch let error as GlimpseError {
             fail(error.message)
         } catch {
             fail("\(error)")
@@ -96,7 +96,7 @@ enum DisplayHost {
         let size = windowSize(config.window, natural: content.naturalSize, screen: screen)
         let origin = windowOrigin(config.window, size: size, screen: screen)
 
-        let window = DisplayWindow(
+        let window = GlimpseWindow(
             contentRect: NSRect(origin: origin, size: size),
             styleMask: [.borderless],
             backing: .buffered,
@@ -167,7 +167,7 @@ enum DisplayHost {
     private static let menuTarget = MenuTarget()
 
     private final class MenuTarget: NSObject {
-        @objc func close(_ sender: Any?) { DisplayHost.finish(by: "user") }
+        @objc func close(_ sender: Any?) { GlimpseHost.finish(by: "user") }
     }
 
     private static func closeMenu() -> NSMenu {

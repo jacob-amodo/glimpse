@@ -26,9 +26,9 @@ defmodule ClaudeDisplay.Window do
           opened_at: String.t()
         }
 
-  @typedoc "Start argument: id, display module, validated window options and content."
+  @typedoc "Start argument: id, glimpse module, validated window options and content."
   @type start_arg ::
-          {id :: String.t(), display :: module(), ClaudeDisplay.WindowOptions.t(),
+          {id :: String.t(), glimpse :: module(), ClaudeDisplay.WindowOptions.t(),
            content :: map()}
 
   @doc """
@@ -61,16 +61,16 @@ defmodule ClaudeDisplay.Window do
   end
 
   @impl true
-  def init({id, display, window, content}) do
+  def init({id, glimpse, window, content}) do
     Process.flag(:trap_exit, true)
-    helper = Paths.helper(display.helper())
+    helper = Paths.helper(glimpse.helper())
 
     with :ok <- executable(helper),
          port = open_port(helper, window, content),
          {:ok, frame} <- await_ready(port, ready_timeout()) do
       info = %{
         id: id,
-        kind: display.kind(),
+        kind: glimpse.kind(),
         title: Map.get(window, "title"),
         frame: frame,
         opened_at: DateTime.utc_now() |> DateTime.to_iso8601()
@@ -122,7 +122,7 @@ defmodule ClaudeDisplay.Window do
   defp executable(helper) do
     if File.regular?(helper),
       do: :ok,
-      else: {:error, "display helper not found at #{helper}; build it with `mix compile`"}
+      else: {:error, "glimpse helper not found at #{helper}; build it with `mix compile`"}
   end
 
   defp open_port(helper, window, content) do
@@ -151,9 +151,9 @@ defmodule ClaudeDisplay.Window do
         await_ready(port, timeout_ms)
 
       {^port, {:exit_status, status}} ->
-        {:error, "display helper exited with status #{status} before it was ready", port}
+        {:error, "glimpse helper exited with status #{status} before it was ready", port}
     after
-      timeout_ms -> {:error, "display helper was not ready within #{timeout_ms} ms", port}
+      timeout_ms -> {:error, "glimpse helper was not ready within #{timeout_ms} ms", port}
     end
   end
 

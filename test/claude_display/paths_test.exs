@@ -17,7 +17,7 @@ defmodule ClaudeDisplay.PathsTest do
 
   test "helper uses the configured helper_dir" do
     dir = Application.fetch_env!(:claude_display, :helper_dir)
-    assert Paths.helper("fake-display") == Path.join(dir, "fake-display")
+    assert Paths.helper("fake-glimpse") == Path.join(dir, "fake-glimpse")
   end
 
   test "helper defaults to priv/native/bin" do
@@ -25,7 +25,7 @@ defmodule ClaudeDisplay.PathsTest do
     Application.delete_env(:claude_display, :helper_dir)
     on_exit(fn -> Application.put_env(:claude_display, :helper_dir, dir) end)
 
-    assert Paths.helper("image-display") ==
-             Application.app_dir(:claude_display, "priv/native/bin/image-display")
+    assert Paths.helper("image-glimpse") ==
+             Application.app_dir(:claude_display, "priv/native/bin/image-glimpse")
   end
 end
