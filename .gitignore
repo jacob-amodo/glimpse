@@ -37,3 +37,7 @@ claude_display-*.tar
 # Secrets
 .env
 .env.*
+
+# Build outputs: the CLI escript and the native window helpers
+/bin/claude-display
+/priv/native/

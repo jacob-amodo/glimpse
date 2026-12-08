@@ -7,6 +7,13 @@ defmodule ClaudeDisplay.MixProject do
       version: "0.1.0",
       elixir: "~> 1.20",
       start_permanent: Mix.env() == :prod,
+      elixirc_paths: elixirc_paths(Mix.env()),
+      compilers: Mix.compilers() ++ [:swift],
+      # Native window helpers: executable name => source folder. Every helper is
+      # also compiled with native/Shared. See Mix.Tasks.Compile.Swift.
+      swift_helpers: [{"image-display", "native/ImageDisplay"}],
+      escript: [main_module: ClaudeDisplay.CLI, path: "bin/claude-display", app: nil],
+      releases: [claude_display: [include_executables_for: [:unix]]],
       elixirc_options: [warnings_as_errors: true],
       deps: deps(),
       aliases: aliases(),
@@ -14,6 +21,7 @@ defmodule ClaudeDisplay.MixProject do
         # Keep PLTs in the project so CI and every worktree can cache them.
         plt_local_path: "priv/plts",
         plt_core_path: "priv/plts",
+        plt_add_apps: [:mix, :ex_unit],
         flags: [:error_handling, :extra_return, :missing_return, :underspecs]
       ]
     ]
@@ -30,6 +38,9 @@ defmodule ClaudeDisplay.MixProject do
       mod: {ClaudeDisplay.Application, []}
     ]
   end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
 
   # Run "mix help deps" to learn about dependencies.
   defp deps do

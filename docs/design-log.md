@@ -4,6 +4,72 @@ Hard decisions for ClaudeDisplay, newest first. Kept in the repo because no
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-08: Image display, the template for every display kind
+
+> **User prompt**
+> This repo will contain several display tools for Claude to call using a skill. Start with a basic one, which will serve as the template for others. Call it image display. It will be a borderless window with an image. Right click brings up a menu by which it can be closed. But claude will mostly manage this itself. Write this in the README, and work on this using /software-design
+
+**Context:** Each display tool needs a native window, and Claude must open, list
+and close windows from shell commands.
+**Options considered:**
+- A standalone program per tool, started by Claude directly: simplest, but nothing
+  tracks open windows, and every tool repeats the window code.
+- A daemon that owns every window, with a thin CLI: one place to list and close
+  windows; costs a background process.
+**Decision:** A daemon (`ClaudeDisplay.Windows`) runs one supervised process per
+window. A display kind is an Elixir module implementing `ClaudeDisplay.Display`
+(validates parameters before a window opens) plus a Swift helper built on the
+shared `DisplayHost` (borderless window, drag to move, right-click Close). The
+daemon talks to helpers in JSON lines over stdin/stdout. If the daemon dies, a
+helper sees end of stdin and closes, so no orphan windows.
+**Why:** Adding a kind then means one small Elixir module and one small Swift
+file. Validation in Elixir gives Claude clear errors without opening anything.
+Decided by Claude.
+**Revisit if:** a kind needs two-way interaction (for example input from the
+user); the protocol already allows more commands and events.
+
+## 2026-12-08: Windows are drawn by a native Swift helper, not wx
+
+**Context:** Erlang here was built `--without-wx`, so Elixir cannot draw windows.
+**Options considered:**
+- Rebuild wxWidgets and Erlang from source, draw in Elixir: one language, but a
+  long build, and wx looks less native on macOS.
+- A small Swift/AppKit executable per window, driven over a port: native look and
+  behaviour, builds with the installed Command Line Tools; adds a second language.
+**Decision:** Swift helper, compiled by a Mix compiler (`mix compile`).
+**Why:** Decided by the user, on Claude's recommendation.
+**Revisit if:** the tools must run on Linux or Windows.
+
+## 2026-12-08: The daemon is always running, under launchd
+
+> **User prompt**
+> By the way, I expect the display tool server to always be running in the background, to make it quicker.
+
+**Context:** Starting the BEAM for each command costs time, and the daemon must
+outlive any one Claude session.
+**Options considered:**
+- CLI starts the daemon on first use: no install step, but the first call is slow
+  and a crash leaves it down until the next call.
+- A launchd LaunchAgent with `KeepAlive`: always up, restarted on crash, started at
+  login.
+**Decision:** LaunchAgent running the Mix release; `scripts/install-service.sh`
+installs it. The CLI (an escript) talks to it over a Unix socket in
+`~/.claude-display/` (directory mode 0700), one JSON request per line, and
+reports clearly when the daemon is not running.
+**Why:** Asked for by the user. A Unix socket needs no port number and is private
+to the user.
+**Revisit if:** escript start-up (about 0.2 s) becomes the bottleneck; a native
+client could replace it without touching the daemon.
+
+## 2026-12-08: Window positions use a top-left origin
+
+**Context:** AppKit places windows from the bottom-left of the screen; people and
+screenshots measure from the top-left.
+**Decision:** `x`/`y` in requests and reported frames are points from the
+top-left of the main screen; the Swift host converts.
+**Why:** Matches how Claude reads screenshots. Decided by Claude.
+**Revisit if:** multi-monitor placement needs per-screen coordinates.
+
 ## 2026-12-08: Naming follows Elixir conventions, not Amodo camelCase
 **Context:** Amodo's guidelines ask for camelCase functions and variables in every
 language except Python.
