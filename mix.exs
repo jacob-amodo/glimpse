@@ -13,7 +13,8 @@ defmodule Glimpse.MixProject do
       # also compiled with native/Shared. See Mix.Tasks.Compile.Swift.
       swift_helpers: [
         {"image-glimpse", "native/ImageGlimpse"},
-        {"web-glimpse", "native/WebGlimpse"}
+        {"web-glimpse", "native/WebGlimpse"},
+        {"video-glimpse", "native/VideoGlimpse"}
       ],
       escript: [main_module: Glimpse.CLI, path: "_build/escript/glimpse", app: nil],
       releases: [glimpse: [include_executables_for: [:unix]]],

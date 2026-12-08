@@ -1,6 +1,6 @@
 ---
 name: glimpse
-description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image or web page would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions, a website or HTML report (optionally restyled with custom CSS) - or when the user asks to display, show, pop up, put on screen, list or close a glimpse (a display window). Not for images the user already has open.
+description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image or web page would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions, a website or HTML report (optionally restyled with custom CSS), a video (YouTube link, video file, stream or RTSP camera) - or when the user asks to display, show, pop up, put on screen, list or close a glimpse (a display window). Not for images the user already has open.
 ---
 
 # glimpse
@@ -44,7 +44,11 @@ Without a position it is centred.
 
 Images: PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP. Web: http(s) URLs or local
 files (HTML, SVG, PDF); `--css FILE` / `--style "CSS"` restyle the page (add
-`!important` to beat the page's own `!important` rules).
+`!important` to beat the page's own `!important` rules). Video: YouTube links
+(needs yt-dlp), .mp4/.m4v/.mov/.3gp files, http(s)/HLS URLs, `rtsp://` cameras
+(needs ffmpeg); `--audio hover|always|off` (default hover: sound only under the
+pointer), `--volume 0-1` (default 0.5), `--loop`. A blinking LOADING overlay
+shows until the first frame.
 
 ## Managing windows
 

@@ -39,6 +39,22 @@ defmodule Glimpse.CatalogTest do
     assert names(Catalog.find("html css")) == ["web"]
   end
 
+  test "videos, streams and YouTube find the video glimpse" do
+    for query <- ["youtube", "rtsp camera", "play a movie clip"] do
+      assert {:ok, [%{name: "video"} | _]} = Catalog.find(query), query
+    end
+
+    assert {:ok,
+            [
+              %{
+                usage:
+                  "glimpse open video SOURCE [--audio AUDIO] [--volume VOLUME] [--loop] [window options]"
+              }
+              | _
+            ]} =
+             Catalog.find("video")
+  end
+
   test "find matches words in the description" do
     assert names(Catalog.find("aspect ratio")) == ["image"]
   end
