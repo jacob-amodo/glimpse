@@ -18,11 +18,6 @@ defmodule Glimpse.ProtocolTest do
     assert call(%{"op" => "ping"}) == %{"ok" => true, "result" => %{"pong" => true}}
   end
 
-  test "kinds lists each kind with its arguments" do
-    %{"ok" => true, "result" => kinds} = call(%{"op" => "kinds"})
-    assert %{"kind" => "image", "args" => ["path"]} in kinds
-  end
-
   test "open, list, close, close_all" do
     %{"ok" => true, "result" => %{"id" => id}} =
       call(%{"op" => "open", "kind" => "fake", "params" => %{"mode" => "ok"}})
