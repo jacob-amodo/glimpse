@@ -1,0 +1,11 @@
+#!/bin/sh
+# Pre-commit hook: refuse the commit if formatting, compile warnings or Credo fail.
+# Dialyzer and the tests are left to `mix check` (slower); run that before pushing.
+# Enabled per clone with: git config core.hooksPath .githooks
+set -e
+
+export PATH="$HOME/.asdf/shims:$PATH"
+
+mix format --check-formatted
+mix compile --warnings-as-errors
+mix credo --strict
