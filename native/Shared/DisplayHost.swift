@@ -79,6 +79,7 @@ enum DisplayHost {
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        DisplayFonts.register()
 
         let content: DisplayContent
         do {

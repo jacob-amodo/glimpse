@@ -4,6 +4,26 @@ Hard decisions for ClaudeDisplay, newest first. Kept in the repo because no
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-08: Draft Extended (Microgramma) is the title and subtitle font
+
+> **User prompt**
+> Take the MICROGRAMMA (I think) font from here, this will be the official title/subtitel font for displaying text.
+
+**Context:** Display windows need a house font for titles and subtitles. The
+Fonts project has Draft Extended, traced from the 1952 Microgramma Extended
+specimen; "Microgramma" itself is a Monotype trademark.
+**Options considered:**
+- Install the font system-wide: one step for the user, but every machine needs it.
+- Copy the `.otf` into `priv/fonts` and register it per helper process
+  (`CTFontManagerRegisterFontsForURL`, process scope): self-contained, ships with
+  the release; the copy has to be refreshed by hand.
+**Decision:** The copy in `priv/fonts`, loaded by `DisplayFonts` in the shared
+Swift code. Text is upper-cased first, because the font has no lowercase; other
+missing characters (`@`, `#`) fall back to the system font.
+**Why:** Chosen by the user; packaging decided by Claude.
+**Revisit if:** the Fonts project adds lowercase or other weights, or publishes
+the font somewhere the helpers can load it from directly.
+
 ## 2026-12-08: Image display, the template for every display kind
 
 > **User prompt**

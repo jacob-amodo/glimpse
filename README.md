@@ -38,6 +38,15 @@ of the screen; give one of `--width`/`--height` to keep the aspect ratio.
 Without a position it is centred. `--on-top` keeps it above other apps;
 otherwise it goes behind whichever app the user clicks next.
 
+### Fonts
+
+Titles and subtitles in display windows use **Draft Extended**
+(`priv/fonts/DraftExtended-Regular.otf`), a font traced from Nebiolo's 1952
+Microgramma Extended specimen in the Fonts project. It has capitals, figures and
+basic punctuation only, so Swift code gets it through `DisplayFonts.title(size:)`
+and upper-cases text with `DisplayFonts.titleText(_:)`. Re-copy the `.otf` from
+the Fonts project when it changes.
+
 ## Install (daemon, CLI and skill)
 
 The daemon always runs in the background, so commands answer in about 0.2 s.
@@ -177,7 +186,9 @@ documented in [lib/claude_display/display.ex](lib/claude_display/display.ex).
 | `lib/claude_display/paths.ex` | Socket and helper locations |
 | `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers |
 | `native/Shared/DisplayHost.swift` | Window shell shared by every helper |
+| `native/Shared/DisplayFonts.swift` | House fonts: loads the title font for every helper |
 | `native/ImageDisplay/main.swift` | Image helper |
+| `priv/fonts/` | Font files the helpers load |
 | `bin/claude-display` | CLI wrapper: runs the escript with the pinned Erlang |
 | `skill/claude-display/SKILL.md` | The skill that tells Claude how to use the tools |
 | `scripts/` | Install and uninstall the LaunchAgent, CLI link and skill |
