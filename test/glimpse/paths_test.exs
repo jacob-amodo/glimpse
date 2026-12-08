@@ -28,4 +28,21 @@ defmodule Glimpse.PathsTest do
     assert Paths.helper("image-glimpse") ==
              Application.app_dir(:glimpse, "priv/native/bin/image-glimpse")
   end
+
+  test "executable uses the configured path when it is executable" do
+    Application.put_env(:glimpse, :executables, %{"ffmpeg" => "/bin/sh"})
+    on_exit(fn -> Application.delete_env(:glimpse, :executables) end)
+    assert Paths.executable("ffmpeg") == "/bin/sh"
+  end
+
+  test "executable is nil when the configured path is not executable" do
+    Application.put_env(:glimpse, :executables, %{"ffmpeg" => "/nonexistent/ffmpeg"})
+    on_exit(fn -> Application.delete_env(:glimpse, :executables) end)
+    assert Paths.executable("ffmpeg") == nil
+  end
+
+  test "executable searches PATH" do
+    assert Paths.executable("sh") == System.find_executable("sh")
+    assert Paths.executable("no-such-tool-glimpse") == nil
+  end
 end

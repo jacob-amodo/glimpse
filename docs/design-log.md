@@ -4,6 +4,28 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-08: Video glimpse: AVPlayer, yt-dlp for YouTube, ffmpeg for RTSP
+
+> **User prompt**
+> New glimpse: video, with different sources: youtube/local file/rtsp. While it loads, display a blinking overlay, no spinning thing.
+
+> **User prompt**
+> Audio can be set between always on/ only on hover. By default not at max.
+
+> **User prompt**
+> Try using ytdlp
+
+**Context:** One glimpse must play local files, YouTube and RTSP cameras, with a loading state and audio control.
+**Options considered:**
+- YouTube: the IFrame player in a WKWebView (no dependency, but YouTube refused playback with errors 150/152 for every origin tried); yt-dlp resolving stream URLs for AVPlayer (needs yt-dlp; breaks when YouTube changes until yt-dlp updates). Chose yt-dlp, H.264 up to 1080p; separate video and audio streams are joined in an AVMutableComposition.
+- RTSP: AVFoundation can't; VLCKit (large framework); ffmpeg re-encoding to MJPEG on stdout, decoded frame by frame (simple, no sound, some CPU). Chose ffmpeg over TCP.
+- Loading indicator: spinner (rejected by the user); blinking LOADING in Draft Extended, discrete on/off at 1 Hz. A failure leaves a steady message.
+- When to show the window: files and URLs are checked first, so a bad one is an error Claude sees; YouTube and RTSP take longer than the daemon's 5 s ready timeout, so they connect behind the overlay.
+- Audio: `--audio hover` (default), `always`, `off`; `--volume` 0–1, default 0.5.
+**Decision:** `glimpse open video SOURCE [--audio MODE] [--volume V] [--loop]`. Elixir classifies the source and passes the yt-dlp/ffmpeg path, found by `Glimpse.Paths.executable/1` (config, `PATH`, `~/.local/bin`, `/usr/local/bin`), since the LaunchAgent's `PATH` is minimal. The overlay is shared Swift (`GlimpseLoadingOverlay`) for future glimpses.
+**Why:** Sources, overlay style and audio modes from the user; yt-dlp chosen by the user after the embed failed; the rest by Claude.
+**Revisit if:** RTSP sound is needed, CPU use of MJPEG matters, or yt-dlp stops resolving playable H.264.
+
 ## 2026-12-08: Web glimpse: WKWebView with injected CSS, loaded before showing
 
 > **User prompt**

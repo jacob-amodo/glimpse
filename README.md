@@ -34,6 +34,7 @@ Both answer from the CLI itself, without the daemon.
 | ------- | ----- | --------- |
 | `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
 | `web`   | A web page or local file (HTML, SVG, PDF), restyled with custom CSS | `URL [--css FILE] [--style CSS]` |
+| `video` | A YouTube link, video file, http(s)/HLS URL or RTSP camera stream | `SOURCE [--audio MODE] [--volume V] [--loop]` |
 
 `image` is the basic tool and the template for the others (see
 [Adding a glimpse](#adding-a-glimpse)).
@@ -74,6 +75,32 @@ glimpse, so links can't be followed.
 ```bash
 glimpse open web https://example.com --css theme.css --title "Example, themed"
 glimpse open web report.html --style "body { font: 15px 'Avenir Next' }"
+```
+
+### Video glimpse
+
+A borderless window playing a video. Until the first frame it shows a
+blinking **LOADING** overlay (no spinner); a failure turns it into a steady
+message.
+
+| Source | Played by | Needs |
+| ------ | --------- | ----- |
+| `.mp4`, `.m4v`, `.mov`, `.3gp` file (path or `file://`) | AVPlayer | |
+| http(s) video or HLS (`.m3u8`) URL | AVPlayer | |
+| YouTube link (watch, youtu.be, shorts, embed, live; `t=`/`start=` honoured) | yt-dlp resolves H.264 streams, AVPlayer plays them | `yt-dlp` |
+| `rtsp://` / `rtsps://` | ffmpeg re-encodes to JPEG frames | `ffmpeg` |
+
+`--audio hover` (default) plays sound only while the pointer is over the
+window; `always` and `off` do what they say. `--volume` is 0–1, default 0.5.
+RTSP has no sound. Files are checked before the window appears; YouTube and
+RTSP connect behind the overlay. Without a size the window takes the video's
+size (files, URLs) or 960 × 540. Tools are looked up in the daemon's `PATH`,
+`~/.local/bin` and `/usr/local/bin`.
+
+```bash
+glimpse open video https://youtu.be/aqz-KE-bpKQ?t=60 --title "Big Buck Bunny"
+glimpse open video clip.mov --loop --audio off
+glimpse open video rtsp://camera.local:554/stream1 --title "Front door"
 ```
 
 ### Fonts
@@ -201,7 +228,7 @@ flowchart LR
     CLI -->|"kinds, find<br/>(no daemon)"| Catalog["Catalog<br/>name, description, tags"]
     Catalog -->|reads| Kinds
 
-    W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-glimpse, web-glimpse<br/>(Swift: GlimpseHost + ImageGlimpse / WebGlimpse)"]
+    W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-glimpse, web-glimpse, video-glimpse<br/>(Swift: GlimpseHost + ImageGlimpse / WebGlimpse / VideoGlimpse)"]
     User((User)) -->|right-click Close, drag| Helper
 ```
 
@@ -225,13 +252,19 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/kinds.ex` | Registry: finds every `Glimpse` module, checks its metadata |
 | `lib/glimpse/kinds/image.ex` | Image glimpse: metadata, validates the path |
 | `lib/glimpse/kinds/web.ex` | Web glimpse: metadata, validates the URL and CSS |
+| `lib/glimpse/kinds/video.ex` | Video glimpse: metadata, classifies the source, audio options |
 | `lib/glimpse/catalog.ex` | `kinds` and `find`: metadata and word search |
-| `lib/glimpse/paths.ex` | Socket and helper locations |
+| `lib/glimpse/paths.ex` | Socket, helper and external tool (ffmpeg, yt-dlp) locations |
 | `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers |
 | `native/Shared/GlimpseHost.swift` | Window shell shared by every helper |
 | `native/Shared/GlimpseFonts.swift` | House fonts: loads the title font for every helper |
+| `native/Shared/GlimpseLoadingOverlay.swift` | Blinking LOADING overlay, or a steady message |
 | `native/ImageGlimpse/main.swift` | Image helper |
 | `native/WebGlimpse/main.swift` | Web helper: WKWebView, injects the CSS, waits for the load |
+| `native/VideoGlimpse/main.swift` | Video helper: picks the player for the source |
+| `native/VideoGlimpse/VideoStage.swift` | Video window view: player, overlay, audio modes |
+| `native/VideoGlimpse/AVVideo.swift` | Files, URLs and YouTube (via yt-dlp) through AVPlayer |
+| `native/VideoGlimpse/RtspVideo.swift` | RTSP through ffmpeg as JPEG frames |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |
 | `skill/glimpse/SKILL.md` | The skill that tells Claude how to use the tools |
