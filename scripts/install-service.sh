@@ -43,6 +43,18 @@ PLIST
 
 domain="gui/$(id -u)"
 launchctl bootout "$domain/$label" 2>/dev/null || true
+
+# bootout returns before the old daemon has stopped; bootstrap fails with
+# "Bootstrap failed: 5" until it has. Wait up to 10 s.
+i=0
+while launchctl print "$domain/$label" >/dev/null 2>&1; do
+  i=$((i + 1))
+  if [ "$i" -ge 20 ]; then
+    echo "old daemon did not stop; try again" >&2
+    exit 1
+  fi
+  sleep 0.5
+done
 launchctl bootstrap "$domain" "$plist"
 
 # Wait up to 10 s for the daemon to answer.
