@@ -15,11 +15,14 @@ defmodule Glimpse.Kinds.Video do
       pointer is over the window; the default) or `"off"`.
     * `"volume"`: 0 to 1, default 0.5.
     * `"loop"`: boolean, default `false`.
+    * `"max_height"`: highest YouTube resolution to pick, in pixels (144 to
+      2160), default 720. Higher takes longer to start and needs no more for
+      a small window.
 
   Tools are found with `Glimpse.Paths.executable/1`. Content sent to the
   helper: `"type"` and its fields, plus `"audio"`, `"volume"` and `"loop"`:
 
-      %{"type" => "youtube", "url" => "https://www.youtube.com/watch?v=...", "start" => 0, "ytdlp" => "/path/to/yt-dlp"}
+      %{"type" => "youtube", "url" => "https://www.youtube.com/watch?v=...", "start" => 0, "max_height" => 720, "ytdlp" => "/path/to/yt-dlp"}
       %{"type" => "rtsp", "url" => "rtsp://...", "ffmpeg" => "/usr/local/bin/ffmpeg"}
       %{"type" => "url", "url" => "https://..."}
       %{"type" => "file", "path" => "/abs/clip.mp4"}
@@ -29,9 +32,10 @@ defmodule Glimpse.Kinds.Video do
 
   alias Glimpse.Paths
 
-  @keys ~w(source audio volume loop)
+  @keys ~w(source audio volume loop max_height)
   @audio_modes ~w(always hover off)
   @default_volume 0.5
+  @default_max_height 720
   @extensions ~w(.mp4 .m4v .mov .3gp)
   @youtube_hosts ~w(youtube.com www.youtube.com m.youtube.com music.youtube.com youtube-nocookie.com www.youtube-nocookie.com)
   @youtube_id ~r/^[A-Za-z0-9_-]{11}$/
@@ -45,7 +49,8 @@ defmodule Glimpse.Kinds.Video do
       "Plays a video in a borderless window: a YouTube link, a local video file " <>
         "(MP4, MOV, M4V), an RTSP camera stream, or an http(s) video or HLS URL. " <>
         "Shows a blinking LOADING overlay until the first frame. Sound plays always, " <>
-        "only on hover (default) or never (--audio), at half volume by default (--volume)."
+        "only on hover (default) or never (--audio), at half volume by default (--volume). " <>
+        "YouTube plays at up to 720p unless --max-height says otherwise."
 
   @impl true
   def tags,
@@ -60,7 +65,7 @@ defmodule Glimpse.Kinds.Video do
   def cli_args, do: [{"source", :url}]
 
   @impl true
-  def cli_switches, do: [audio: :string, volume: :float, loop: :boolean]
+  def cli_switches, do: [audio: :string, volume: :float, loop: :boolean, max_height: :integer]
 
   @impl true
   def validate(%{"source" => source} = params) when is_binary(source) do
@@ -68,7 +73,13 @@ defmodule Glimpse.Kinds.Video do
          {:ok, content} <- source(source),
          {:ok, audio} <- audio(Map.get(params, "audio", "hover")),
          {:ok, volume} <- volume(Map.get(params, "volume", @default_volume)),
-         {:ok, loop} <- boolean(params, "loop") do
+         {:ok, loop} <- boolean(params, "loop"),
+         {:ok, max_height} <- max_height(Map.get(params, "max_height", @default_max_height)) do
+      content =
+        if content["type"] == "youtube",
+          do: Map.put(content, "max_height", max_height),
+          else: content
+
       {:ok, Map.merge(content, %{"audio" => audio, "volume" => volume, "loop" => loop})}
     end
   end
@@ -203,6 +214,13 @@ defmodule Glimpse.Kinds.Video do
 
   defp volume(value),
     do: {:error, "video: volume must be a number from 0 to 1, got #{inspect(value)}"}
+
+  defp max_height(value) when is_integer(value) and value >= 144 and value <= 2160,
+    do: {:ok, value}
+
+  defp max_height(value),
+    do:
+      {:error, "video: max_height must be a whole number from 144 to 2160, got #{inspect(value)}"}
 
   defp boolean(params, key) do
     case Map.get(params, key, false) do

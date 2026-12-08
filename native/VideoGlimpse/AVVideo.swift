@@ -1,6 +1,9 @@
 // AVVideo: local files, http(s) video or HLS, and YouTube, through AVPlayer.
-// YouTube links are resolved to stream URLs with yt-dlp while the overlay
-// blinks; separate video and audio streams are joined in a composition.
+// YouTube links are resolved with yt-dlp while the overlay blinks, to
+// YouTube's HLS playlist, which AVPlayer streams in small segments. Without
+// one, separate video and audio files are joined in a composition; that is
+// slow to start, as AVFoundation reads each whole file first, at the speed
+// YouTube allows for open-ended requests.
 
 import AppKit
 @preconcurrency import AVFoundation
@@ -95,13 +98,21 @@ final class AVVideo: NSObject, @unchecked Sendable {
         play(asset, start: 0)
     }
 
-    /// Resolves a YouTube link with yt-dlp in the background, then plays it.
-    /// The window is already showing its overlay; failures become a message.
-    func openYouTube(url: String, ytdlp: String, start: Int) {
+    /// Resolves a YouTube link with yt-dlp in the background, then plays it
+    /// at most `maxHeight` pixels high. The window is already showing its
+    /// overlay; failures become a message.
+    func openYouTube(url: String, ytdlp: String, start: Int, maxHeight: Int) {
         Task.detached {
             do {
-                let streams = try Self.resolve(url, ytdlp: ytdlp)
-                let asset = try await Self.asset(for: streams)
+                if let playlist = try? Self.ytdlp(ytdlp, ["-f", "bv*[protocol^=m3u8]/b[protocol^=m3u8]",
+                                                          "--print", "manifest_url", url]).first {
+                    let asset = AVURLAsset(url: playlist)
+                    DispatchQueue.main.async { self.play(asset, start: start, maxHeight: maxHeight) }
+                    return
+                }
+                let height = "[height<=\(maxHeight)]"
+                let format = "bv*[vcodec^=avc1]\(height)[ext=mp4]+ba[ext=m4a]/b[vcodec^=avc1]\(height)[acodec!=none]/b"
+                let asset = try await Self.asset(for: Self.ytdlp(ytdlp, ["-f", format, "-g", url]))
                 DispatchQueue.main.async { self.play(asset, start: start) }
             } catch {
                 Self.log("YouTube: \(error)")
@@ -110,8 +121,12 @@ final class AVVideo: NSObject, @unchecked Sendable {
         }
     }
 
-    private func play(_ asset: AVAsset, start: Int) {
+    /// `maxHeight` caps the variant chosen from an HLS playlist.
+    private func play(_ asset: AVAsset, start: Int, maxHeight: Int? = nil) {
         let item = AVPlayerItem(asset: asset)
+        if let maxHeight {
+            item.preferredMaximumResolution = CGSize(width: 10_000, height: maxHeight)
+        }
         let stage = self.stage
         observations.append(item.observe(\.status, options: [.new]) { item, _ in
             if item.status == .failed {
@@ -149,16 +164,12 @@ final class AVVideo: NSObject, @unchecked Sendable {
         return NSSize(width: abs(shown.width), height: abs(shown.height))
     }
 
-    /// Stream URLs for a YouTube link: one with video and audio, or a video
-    /// stream and an audio stream. H.264 up to 1080p, which AVPlayer plays.
-    private static func resolve(_ url: String, ytdlp: String) throws -> [URL] {
+    /// Runs yt-dlp and returns the URLs it prints, one per line: for `-g`,
+    /// one stream with video and audio, or a video and an audio stream.
+    private static func ytdlp(_ ytdlp: String, _ arguments: [String]) throws -> [URL] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: ytdlp)
-        process.arguments = [
-            "--no-warnings", "--no-playlist",
-            "-f", "bv*[vcodec^=avc1][height<=1080][ext=mp4]+ba[ext=m4a]/b[vcodec^=avc1][acodec!=none]/b",
-            "-g", url,
-        ]
+        process.arguments = ["--no-warnings", "--no-playlist"] + arguments
         let output = Pipe()
         let errors = Pipe()
         process.standardInput = FileHandle.nullDevice
@@ -172,6 +183,7 @@ final class AVVideo: NSObject, @unchecked Sendable {
         let urls = (String(data: data, encoding: .utf8) ?? "")
             .split(separator: "\n")
             .compactMap { URL(string: String($0)) }
+            .filter { $0.scheme == "https" || $0.scheme == "http" }
         guard process.terminationStatus == 0, !urls.isEmpty else {
             throw GlimpseError("yt-dlp failed: \(errorText.trimmingCharacters(in: .whitespacesAndNewlines))")
         }

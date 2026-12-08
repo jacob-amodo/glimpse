@@ -4,6 +4,23 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-08: YouTube plays from its HLS playlist, at up to 720p
+
+> **User prompt**
+> Can you work on that load delay?
+
+> **User prompt**
+> Clearly 1080p is overkill unless told otherwise.
+
+**Context:** YouTube videos took 40 s to over 2 min to start. AVFoundation reads a whole fragmented MP4 (YouTube's separate video and audio files) before playing, and YouTube throttles open-ended range requests (`bytes=0-`, as AVFoundation sends) to about 50 KB/s, against about 4 MB/s for bounded ranges.
+**Options considered:**
+- Lower resolution only: smaller files, but a 480p file still took 74 s.
+- A resource loader fetching bounded 4 MB ranges: started in about 10 s, but still read the whole file first, and playback of the joined composition stalled.
+- YouTube's HLS playlist (yt-dlp `manifest_url`): AVPlayer streams small segments and switches quality itself; started in under 4 s. Not every video may have one.
+**Decision:** Play the HLS playlist, capped with `preferredMaximumResolution` at `--max-height` (default 720, 144 to 2160). Without a playlist, fall back to the joined files as before.
+**Why:** Fastest start, least code. Default height from the user; the rest by Claude.
+**Revisit if:** yt-dlp stops returning HLS playlists for ordinary videos.
+
 ## 2026-12-08: Video glimpse: AVPlayer, yt-dlp for YouTube, ffmpeg for RTSP
 
 > **User prompt**
