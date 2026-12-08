@@ -1,14 +1,14 @@
-defmodule ClaudeDisplay.Glimpses do
+defmodule Glimpse.Kinds do
   @moduledoc """
-  The registry of glimpses. Defaults to every kind in this repo; the
-  `:glimpses` application env overrides it (tests add a fake kind).
+  The registry of glimpse kinds. Defaults to every kind in this repo; the
+  `:kinds` application env overrides it (tests add a fake kind).
   """
 
-  @default [ClaudeDisplay.Glimpses.Image]
+  @default [Glimpse.Kinds.Image]
 
   @doc "All glimpse modules, in the order they are listed."
   @spec all() :: [module()]
-  def all, do: Application.get_env(:claude_display, :glimpses, @default)
+  def all, do: Application.get_env(:glimpse, :kinds, @default)
 
   @doc "The module for `kind`, or an error naming the known kinds."
   @spec fetch(String.t()) :: {:ok, module()} | {:error, String.t()}

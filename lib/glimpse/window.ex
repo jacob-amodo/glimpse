@@ -1,11 +1,11 @@
-defmodule ClaudeDisplay.Window do
+defmodule Glimpse.Window do
   @moduledoc """
   One open window: a process that owns the native helper through a port.
 
   The process lives exactly as long as the window. It stops normally when the
   helper exits (for example the user chose Close from the right-click menu),
   and the helper sees end of stdin and exits if this process dies. While open,
-  it is registered in `ClaudeDisplay.WindowRegistry` under its id, with its
+  it is registered in `Glimpse.WindowRegistry` under its id, with its
   `t:info/0` as the value.
   """
 
@@ -13,7 +13,7 @@ defmodule ClaudeDisplay.Window do
 
   require Logger
 
-  alias ClaudeDisplay.Paths
+  alias Glimpse.Paths
 
   @max_line 1_048_576
 
@@ -28,8 +28,7 @@ defmodule ClaudeDisplay.Window do
 
   @typedoc "Start argument: id, glimpse module, validated window options and content."
   @type start_arg ::
-          {id :: String.t(), glimpse :: module(), ClaudeDisplay.WindowOptions.t(),
-           content :: map()}
+          {id :: String.t(), glimpse :: module(), Glimpse.WindowOptions.t(), content :: map()}
 
   @doc """
   Starts the helper and blocks until it reports `ready`. Fails with
@@ -76,7 +75,7 @@ defmodule ClaudeDisplay.Window do
         opened_at: DateTime.utc_now() |> DateTime.to_iso8601()
       }
 
-      {:ok, _owner} = Registry.register(ClaudeDisplay.WindowRegistry, id, info)
+      {:ok, _owner} = Registry.register(Glimpse.WindowRegistry, id, info)
       {:ok, %{port: port, info: info, closing: nil}}
     else
       {:error, message, port} ->
@@ -166,7 +165,7 @@ defmodule ClaudeDisplay.Window do
   # Unregisters first, so `list` no longer shows the window once close returns
   # (the registry's own cleanup on process exit is asynchronous).
   defp reply_closed(state) do
-    :ok = Registry.unregister(ClaudeDisplay.WindowRegistry, state.info.id)
+    :ok = Registry.unregister(Glimpse.WindowRegistry, state.info.id)
     if state.closing, do: GenServer.reply(state.closing, :ok)
     :ok
   end
@@ -185,6 +184,6 @@ defmodule ClaudeDisplay.Window do
     end
   end
 
-  defp ready_timeout, do: Application.get_env(:claude_display, :ready_timeout_ms, 5_000)
-  defp close_timeout, do: Application.get_env(:claude_display, :close_timeout_ms, 2_000)
+  defp ready_timeout, do: Application.get_env(:glimpse, :ready_timeout_ms, 5_000)
+  defp close_timeout, do: Application.get_env(:glimpse, :close_timeout_ms, 2_000)
 end

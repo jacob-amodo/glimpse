@@ -1,15 +1,28 @@
-defmodule ClaudeDisplay.Glimpse do
+defmodule Glimpse do
   @moduledoc """
-  Behaviour every glimpse implements. This is the template for new glimpses.
+  Glimpses: native windows Claude opens to show the user something, opened,
+  listed and closed through the `glimpse` command.
 
-  A glimpse is two things:
+  The pieces, from the outside in:
+
+    * `Glimpse.CLI`: the `glimpse` command (thin client).
+    * `Glimpse.Client` and `Glimpse.SocketServer`: JSON lines over a Unix
+      socket; `Glimpse.Protocol` defines the requests.
+    * `Glimpse.Windows`: open/list/close, one `Glimpse.Window` process per
+      window.
+    * `Glimpse` (this module): the behaviour each glimpse kind implements,
+      with a native helper per kind (`native/`). `Glimpse.Kinds` lists them.
+
+  ## The behaviour
+
+  This is the template for new glimpses. A glimpse kind is two things:
 
     * an Elixir module implementing this behaviour, which validates the
       kind-specific parameters before any window is opened, and
     * a native helper executable (Swift, in `native/`) that draws the window.
 
   To add a glimpse: implement this behaviour, add the module to
-  `ClaudeDisplay.Glimpses`' default list, and add a helper whose `main.swift`
+  `Glimpse.Kinds`' default list, and add a helper whose `main.swift`
   calls `GlimpseHost.run` (see `native/ImageGlimpse/main.swift`).
 
   ## Helper protocol (JSON lines)
@@ -17,7 +30,7 @@ defmodule ClaudeDisplay.Glimpse do
   The daemon starts the helper with no arguments and writes one line to its
   stdin:
 
-      {"window": <validated ClaudeDisplay.WindowOptions>, "content": <validate/1 result>}
+      {"window": <validated Glimpse.WindowOptions>, "content": <validate/1 result>}
 
   Later stdin lines are commands; the only one so far is `{"cmd": "close"}`.
   End of stdin (the daemon died) closes the window.

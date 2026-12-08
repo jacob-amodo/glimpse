@@ -1,7 +1,7 @@
-defmodule ClaudeDisplay.SocketServerTest do
+defmodule Glimpse.SocketServerTest do
   use ExUnit.Case
 
-  alias ClaudeDisplay.{Client, SocketServer, Windows}
+  alias Glimpse.{Client, SocketServer, Windows}
 
   setup do
     dir = Path.join(System.tmp_dir!(), "cd-#{System.unique_integer([:positive])}")

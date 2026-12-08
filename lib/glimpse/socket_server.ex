@@ -1,6 +1,6 @@
-defmodule ClaudeDisplay.SocketServer do
+defmodule Glimpse.SocketServer do
   @moduledoc """
-  Listens on the daemon's Unix socket and answers `ClaudeDisplay.Protocol`
+  Listens on the daemon's Unix socket and answers `Glimpse.Protocol`
   requests. Each connection may send any number of requests. The socket's
   directory is created with mode 0700, so only this user can connect.
 
@@ -12,7 +12,7 @@ defmodule ClaudeDisplay.SocketServer do
 
   require Logger
 
-  alias ClaudeDisplay.Protocol
+  alias Glimpse.Protocol
 
   @buffer_bytes 4_194_304
 
@@ -59,7 +59,7 @@ defmodule ClaudeDisplay.SocketServer do
 
     case :gen_tcp.listen(0, options) do
       {:ok, listen} ->
-        Logger.info("claude_display listening on #{path}")
+        Logger.info("glimpse listening on #{path}")
         acceptor = spawn_link(fn -> accept_loop(listen) end)
         {:ok, %{listen: listen, path: path, acceptor: acceptor}}
 
@@ -83,7 +83,7 @@ defmodule ClaudeDisplay.SocketServer do
     case :gen_tcp.accept(listen) do
       {:ok, socket} ->
         {:ok, pid} =
-          Task.Supervisor.start_child(ClaudeDisplay.ConnectionSupervisor, fn ->
+          Task.Supervisor.start_child(Glimpse.ConnectionSupervisor, fn ->
             receive do
               :socket_handed_over -> serve(socket)
             end

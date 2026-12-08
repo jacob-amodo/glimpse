@@ -1,7 +1,7 @@
-defmodule ClaudeDisplay.CLITest do
+defmodule Glimpse.CLITest do
   use ExUnit.Case
 
-  alias ClaudeDisplay.{CLI, SocketServer, Windows}
+  alias Glimpse.{CLI, SocketServer, Windows}
 
   describe "parse/1" do
     test "open with positional args and window switches" do
@@ -64,10 +64,10 @@ defmodule ClaudeDisplay.CLITest do
     setup do
       dir = Path.join(System.tmp_dir!(), "cd-#{System.unique_integer([:positive])}")
       path = Path.join(dir, "d.sock")
-      System.put_env("CLAUDE_DISPLAY_SOCKET", path)
+      System.put_env("GLIMPSE_SOCKET", path)
 
       on_exit(fn ->
-        System.delete_env("CLAUDE_DISPLAY_SOCKET")
+        System.delete_env("GLIMPSE_SOCKET")
         Windows.close_all()
         File.rm_rf!(dir)
       end)
@@ -98,7 +98,7 @@ defmodule ClaudeDisplay.CLITest do
 
     test "help needs no daemon and exits 0" do
       assert {0, text} = CLI.run([])
-      assert text =~ "claude-display"
+      assert text =~ "glimpse"
     end
   end
 end

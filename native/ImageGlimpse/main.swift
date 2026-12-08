@@ -1,5 +1,5 @@
 // image-glimpse: shows one image file, scaled to the window, aspect kept.
-// Content: {"path": "/absolute/path.png"} (validated by ClaudeDisplay.Glimpses.Image).
+// Content: {"path": "/absolute/path.png"} (validated by Glimpse.Kinds.Image).
 
 import AppKit
 

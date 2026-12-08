@@ -1,4 +1,4 @@
-defmodule ClaudeDisplay.Test.FakeGlimpse do
+defmodule Glimpse.Test.FakeGlimpse do
   @moduledoc """
   A glimpse for tests. Its helper, `test/support/bin/fake-glimpse`, draws
   nothing and behaves according to the `"mode"` parameter:
@@ -10,7 +10,7 @@ defmodule ClaudeDisplay.Test.FakeGlimpse do
     * `"user_close"` reports ready, then closes as if the user chose Close
   """
 
-  @behaviour ClaudeDisplay.Glimpse
+  @behaviour Glimpse
 
   @modes ~w(ok error crash hang user_close)
 

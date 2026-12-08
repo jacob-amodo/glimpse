@@ -1,9 +1,9 @@
-defmodule ClaudeDisplay.MixProject do
+defmodule Glimpse.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :claude_display,
+      app: :glimpse,
       version: "0.1.0",
       elixir: "~> 1.20",
       start_permanent: Mix.env() == :prod,
@@ -12,8 +12,8 @@ defmodule ClaudeDisplay.MixProject do
       # Native window helpers: executable name => source folder. Every helper is
       # also compiled with native/Shared. See Mix.Tasks.Compile.Swift.
       swift_helpers: [{"image-glimpse", "native/ImageGlimpse"}],
-      escript: [main_module: ClaudeDisplay.CLI, path: "_build/escript/claude-display", app: nil],
-      releases: [claude_display: [include_executables_for: [:unix]]],
+      escript: [main_module: Glimpse.CLI, path: "_build/escript/glimpse", app: nil],
+      releases: [glimpse: [include_executables_for: [:unix]]],
       elixirc_options: [warnings_as_errors: true],
       deps: deps(),
       aliases: aliases(),
@@ -35,7 +35,7 @@ defmodule ClaudeDisplay.MixProject do
   def application do
     [
       extra_applications: [:logger],
-      mod: {ClaudeDisplay.Application, []}
+      mod: {Glimpse.Application, []}
     ]
   end
 

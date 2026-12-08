@@ -1,4 +1,4 @@
-defmodule ClaudeDisplay.Glimpses.Image do
+defmodule Glimpse.Kinds.Image do
   @moduledoc """
   Image glimpse: a borderless window showing one image file, scaled to the
   window while keeping its aspect ratio.
@@ -7,7 +7,7 @@ defmodule ClaudeDisplay.Glimpses.Image do
   GIF, TIFF, BMP, HEIC or WebP file.
   """
 
-  @behaviour ClaudeDisplay.Glimpse
+  @behaviour Glimpse
 
   @extensions ~w(.png .jpg .jpeg .gif .tif .tiff .bmp .heic .webp)
 

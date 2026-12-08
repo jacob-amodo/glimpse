@@ -1,8 +1,8 @@
-defmodule ClaudeDisplay.WindowsTest do
+defmodule Glimpse.WindowsTest do
   # Not async: windows share the application's registry and supervisor.
   use ExUnit.Case
 
-  alias ClaudeDisplay.Windows
+  alias Glimpse.Windows
 
   setup do
     Windows.close_all()
@@ -70,7 +70,7 @@ defmodule ClaudeDisplay.WindowsTest do
 
   test "closing a window whose helper ignores close kills it" do
     {:ok, info} = Windows.open("fake", %{"mode" => "ok"})
-    [{pid, _}] = Registry.lookup(ClaudeDisplay.WindowRegistry, info.id)
+    [{pid, _}] = Registry.lookup(Glimpse.WindowRegistry, info.id)
     ref = Process.monitor(pid)
     assert Windows.close(info.id) == :ok
     assert_receive {:DOWN, ^ref, :process, ^pid, _}, 1_000

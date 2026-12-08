@@ -1,4 +1,4 @@
-defmodule ClaudeDisplay.WindowOptions do
+defmodule Glimpse.WindowOptions do
   @moduledoc """
   Window parameters shared by every glimpse: position, size, stacking and
   title. Coordinates and sizes are in screen points; `x`/`y` place the window's
@@ -21,7 +21,7 @@ defmodule ClaudeDisplay.WindowOptions do
   @doc """
   Splits `params` into `{window_params, content_params}` by `keys/0`.
 
-      iex> ClaudeDisplay.WindowOptions.split(%{"x" => 1, "path" => "/a.png"})
+      iex> Glimpse.WindowOptions.split(%{"x" => 1, "path" => "/a.png"})
       {%{"x" => 1}, %{"path" => "/a.png"}}
   """
   @spec split(map()) :: {map(), map()}

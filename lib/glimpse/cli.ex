@@ -1,20 +1,20 @@
-defmodule ClaudeDisplay.CLI do
+defmodule Glimpse.CLI do
   @moduledoc """
-  The `claude-display` command, the interface Claude uses (through the skill in
-  `skill/claude-display`). It is a thin client: it talks to the always-running
+  The `glimpse` command, the interface Claude uses (through the skill in
+  `skill/glimpse`). It is a thin client: it talks to the always-running
   daemon and prints the result as one line of JSON.
 
-      claude-display open image PATH [--x X --y Y --width W --height H --on-top --title T]
-      claude-display list
-      claude-display close ID
-      claude-display close --all
-      claude-glimpses
-      claude-display ping
+      glimpse open image PATH [--x X --y Y --width W --height H --on-top --title T]
+      glimpse list
+      glimpse close ID
+      glimpse close --all
+      glimpse kinds
+      glimpse ping
 
   Exit status 0 on success, 1 on error (with `{"error": "..."}` on stdout).
   """
 
-  alias ClaudeDisplay.{Client, Glimpses, Paths}
+  alias Glimpse.{Client, Kinds, Paths}
 
   @window_switches [
     x: :float,
@@ -46,7 +46,7 @@ defmodule ClaudeDisplay.CLI do
   end
 
   @doc """
-  Turns command-line arguments into a `ClaudeDisplay.Protocol` request,
+  Turns command-line arguments into a `Glimpse.Protocol` request,
   without contacting the daemon.
   """
   @spec parse([String.t()]) :: {:request, map()} | {:help, String.t()} | {:error, String.t()}
@@ -62,7 +62,7 @@ defmodule ClaudeDisplay.CLI do
   def parse(["close" | _rest]), do: {:error, "close takes a window id or --all"}
 
   def parse(["open", kind | args]) do
-    with {:ok, glimpse} <- Glimpses.fetch(kind),
+    with {:ok, glimpse} <- Kinds.fetch(kind),
          {:ok, params} <- open_params(glimpse, args) do
       {:request, %{"op" => "open", "kind" => kind, "params" => params}}
     end
@@ -71,7 +71,7 @@ defmodule ClaudeDisplay.CLI do
   def parse(["open"]), do: {:error, "open needs a glimpse: #{kind_names()}"}
 
   def parse([command | _rest]),
-    do: {:error, "unknown command #{inspect(command)}; see `claude-display help`"}
+    do: {:error, "unknown command #{inspect(command)}; see `glimpse help`"}
 
   defp open_params(glimpse, args) do
     {options, positional, invalid} =
@@ -123,25 +123,25 @@ defmodule ClaudeDisplay.CLI do
   defp usage_args(glimpse),
     do: Enum.map_join(glimpse.cli_args(), " ", fn {name, _type} -> String.upcase(name) end)
 
-  defp kind_names, do: Enum.map_join(Glimpses.all(), ", ", & &1.kind())
+  defp kind_names, do: Enum.map_join(Kinds.all(), ", ", & &1.kind())
 
   defp help_text do
     kinds =
       Enum.map_join(
-        Glimpses.all(),
+        Kinds.all(),
         "\n",
-        &"  claude-display open #{&1.kind()} #{usage_args(&1)} [window options]"
+        &"  glimpse open #{&1.kind()} #{usage_args(&1)} [window options]"
       )
 
     """
-    claude-display: show things to the user in borderless windows.
+    glimpse: show things to the user in borderless windows.
 
     #{kinds}
-      claude-display list               open windows, as JSON
-      claude-display close ID           close one window
-      claude-display close --all        close every window
-      claude-glimpses              glimpses and their arguments
-      claude-display ping               check the daemon is running
+      glimpse list               open windows, as JSON
+      glimpse close ID           close one window
+      glimpse close --all        close every window
+      glimpse kinds              glimpses and their arguments
+      glimpse ping               check the daemon is running
 
     Window options (screen points, origin top-left of the main screen):
       --x N --y N           top-left corner (default: centred)

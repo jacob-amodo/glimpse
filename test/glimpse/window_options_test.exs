@@ -1,8 +1,8 @@
-defmodule ClaudeDisplay.WindowOptionsTest do
+defmodule Glimpse.WindowOptionsTest do
   use ExUnit.Case, async: true
-  doctest ClaudeDisplay.WindowOptions
+  doctest Glimpse.WindowOptions
 
-  alias ClaudeDisplay.WindowOptions
+  alias Glimpse.WindowOptions
 
   test "accepts every known option" do
     params = %{

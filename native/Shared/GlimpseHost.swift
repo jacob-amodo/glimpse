@@ -5,7 +5,7 @@
 // the rest: reads the config line from stdin, opens a borderless window that
 // can be dragged and closed from a right-click menu, reports events on stdout
 // and obeys commands from stdin. The protocol is documented in
-// lib/claude_display/glimpse.ex.
+// lib/glimpse/glimpse.ex.
 
 import AppKit
 import Foundation
@@ -22,7 +22,7 @@ struct GlimpseError: Error {
     init(_ message: String) { self.message = message }
 }
 
-/// Common window options; see ClaudeDisplay.WindowOptions.
+/// Common window options; see Glimpse.WindowOptions.
 struct WindowOptions: Decodable {
     let x: Double?
     let y: Double?

@@ -1,16 +1,16 @@
 #!/bin/sh
-# Builds claude-display and installs it for this user:
+# Builds glimpse and installs it for this user:
 #   - the daemon as a launchd LaunchAgent (starts at login, restarted if it dies)
-#   - the CLI as ~/.local/bin/claude-display
-#   - the Claude skill as ~/.claude/skills/claude-display
+#   - the CLI as ~/.local/bin/glimpse
+#   - the Claude skill as ~/.claude/skills/glimpse
 # Re-run after pulling changes. Undo with scripts/uninstall-service.sh.
 set -eu
 
-label=com.amodo.claude-display
+label=com.amodo.glimpse
 repo=$(cd "$(dirname "$0")/.." && pwd)
 plist="$HOME/Library/LaunchAgents/$label.plist"
-state_dir="$HOME/.claude-display"
-release="$repo/_build/prod/rel/claude_display/bin/claude_display"
+state_dir="$HOME/.glimpse"
+release="$repo/_build/prod/rel/glimpse/bin/glimpse"
 export PATH="$HOME/.asdf/shims:$PATH"
 
 cd "$repo"
@@ -20,8 +20,8 @@ MIX_ENV=prod mix escript.build
 
 mkdir -p "$state_dir" "$HOME/.local/bin" "$HOME/.claude/skills" "$HOME/Library/LaunchAgents"
 chmod 700 "$state_dir"
-ln -sfn "$repo/bin/claude-display" "$HOME/.local/bin/claude-display"
-ln -sfn "$repo/skill/claude-display" "$HOME/.claude/skills/claude-display"
+ln -sfn "$repo/bin/glimpse" "$HOME/.local/bin/glimpse"
+ln -sfn "$repo/skill/glimpse" "$HOME/.claude/skills/glimpse"
 
 cat > "$plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -47,7 +47,7 @@ launchctl bootstrap "$domain" "$plist"
 
 # Wait up to 10 s for the daemon to answer.
 i=0
-until "$repo/bin/claude-display" ping >/dev/null 2>&1; do
+until "$repo/bin/glimpse" ping >/dev/null 2>&1; do
   i=$((i + 1))
   if [ "$i" -ge 20 ]; then
     echo "daemon did not start; see $state_dir/daemon.log" >&2
@@ -55,4 +55,4 @@ until "$repo/bin/claude-display" ping >/dev/null 2>&1; do
   fi
   sleep 0.5
 done
-echo "claude-display daemon running ($label); CLI at ~/.local/bin/claude-display"
+echo "glimpse daemon running ($label); CLI at ~/.local/bin/glimpse"

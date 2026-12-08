@@ -1,8 +1,22 @@
 # Design log
 
-Hard decisions for ClaudeDisplay, newest first. Kept in the repo because no
+Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the repo because no
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
+
+## 2026-12-08: The project is called Glimpse
+
+> **User prompt**
+> What project name goes with Glimpse?
+
+> **User prompt**
+> Rename the project to Glimpse
+
+**Context:** Units were renamed to glimpses; "ClaudeDisplay" no longer matched.
+**Options considered:** Glimpse for both product and unit (one word everywhere); a separate container name (Lantern, Aperture, Shutter, Periscope).
+**Decision:** App `:glimpse`, modules `Glimpse.*`, CLI and skill `glimpse`, LaunchAgent `com.amodo.glimpse`, socket `~/.glimpse/daemon.sock`, env `GLIMPSE_SOCKET`. The behaviour moves into the top module `Glimpse` (like `Plug`); the registry becomes `Glimpse.Kinds` with `Glimpse.Kinds.Image`, avoiding `Glimpse.Glimpse`. The repo folder keeps the name CLAUDE_DISPLAY.
+**Why:** The user chose it.
+**Revisit if:** `glimpse` clashes with another command on the user's machines.
 
 ## 2026-12-08: "Glimpse" names the display units
 

@@ -20,7 +20,7 @@ erl_crash.dump
 *.ez
 
 # Ignore package tarball (built via "mix hex.build").
-claude_display-*.tar
+glimpse-*.tar
 
 
 # Dialyzer PLTs (rebuilt locally)

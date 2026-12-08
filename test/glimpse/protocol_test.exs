@@ -1,7 +1,7 @@
-defmodule ClaudeDisplay.ProtocolTest do
+defmodule Glimpse.ProtocolTest do
   use ExUnit.Case
 
-  alias ClaudeDisplay.{Protocol, Windows}
+  alias Glimpse.{Protocol, Windows}
 
   setup do
     Windows.close_all()

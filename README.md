@@ -1,8 +1,8 @@
-# ClaudeDisplay
+# Glimpse
 
 Glimpses: native, borderless macOS windows Claude opens through a skill to
 show the user something. Claude opens, lists and closes them with the
-`claude-display` command; the user can drag a window to move it, and close it
+`glimpse` command; the user can drag a window to move it, and close it
 from its right-click menu.
 
 Project code: PDEV. Design decisions: [docs/design-log.md](docs/design-log.md).
@@ -32,14 +32,14 @@ Every change is judged against these four.
 A borderless window containing an image. Right-click brings up a menu with
 **Close**. Claude mostly manages these windows itself: it gives each a title,
 closes the ones that are no longer relevant, and replaces old versions (rules
-in [skill/claude-display/SKILL.md](skill/claude-display/SKILL.md)).
+in [skill/glimpse/SKILL.md](skill/glimpse/SKILL.md)).
 
 ```bash
-claude-display open image plot.png --title "Loss curve"
-claude-display open image photo.jpg --x 100 --y 80 --width 400 --on-top
-claude-display list
-claude-display close image-7
-claude-display close --all
+glimpse open image plot.png --title "Loss curve"
+glimpse open image photo.jpg --x 100 --y 80 --width 400 --on-top
+glimpse list
+glimpse close image-7
+glimpse close --all
 ```
 
 Each command prints one line of JSON; exit status 1 means `{"error": "..."}`.
@@ -68,10 +68,10 @@ scripts/install-service.sh
 
 This builds everything, then installs:
 
-- the daemon as a launchd LaunchAgent, `com.amodo.claude-display` (starts at
-  login, restarted if it dies; log in `~/.claude-display/daemon.log`),
-- the CLI as `~/.local/bin/claude-display` (a link to `bin/claude-display`),
-- the Claude skill as `~/.claude/skills/claude-display`.
+- the daemon as a launchd LaunchAgent, `com.amodo.glimpse` (starts at
+  login, restarted if it dies; log in `~/.glimpse/daemon.log`),
+- the CLI as `~/.local/bin/glimpse` (a link to `bin/glimpse`),
+- the Claude skill as `~/.claude/skills/glimpse`.
 
 Re-run it after pulling changes. `scripts/uninstall-service.sh` removes all
 three.
@@ -128,10 +128,10 @@ Tests use a fake helper (`test/support/bin/fake-glimpse`), so they run without
 a screen. To try the daemon without installing it, run it on another socket:
 
 ```sh
-export CLAUDE_DISPLAY_SOCKET=/tmp/cd-dev.sock
+export GLIMPSE_SOCKET=/tmp/cd-dev.sock
 mix run --no-halt &                      # the daemon
 MIX_ENV=prod mix escript.build           # the CLI, into _build/escript
-bin/claude-display open image some.png
+bin/glimpse open image some.png
 ```
 
 The first `mix dialyzer` run builds the PLT in `priv/plts/` (git-ignored) and
@@ -160,12 +160,12 @@ Swift follows Swift's own conventions (camelCase). Units go in names:
 
 ```mermaid
 flowchart LR
-    Claude["Claude<br/>(skill/claude-display)"] -->|runs| CLI["bin/claude-display<br/>ClaudeDisplay.CLI (escript)"]
-    CLI -->|"JSON lines<br/>~/.claude-display/daemon.sock"| Server
+    Claude["Claude<br/>(skill/glimpse)"] -->|runs| CLI["bin/glimpse<br/>Glimpse.CLI (escript)"]
+    CLI -->|"JSON lines<br/>~/.glimpse/daemon.sock"| Server
 
     subgraph Daemon["Daemon: OTP release under launchd"]
         Server["SocketServer<br/>+ Protocol"] --> Windows["Windows<br/>(open/list/close)"]
-        Windows -->|validate| Glimpses["Glimpses registry<br/>Glimpse behaviour<br/>Glimpses.Image"]
+        Windows -->|validate| Kinds["Kinds registry<br/>Glimpse behaviour<br/>Kinds.Image"]
         Windows -->|start_child| Sup["WindowSupervisor"]
         Sup --> W1["Window<br/>(one per window)"]
         Registry["WindowRegistry<br/>id → info"] -.- W1
@@ -180,28 +180,28 @@ process, which starts the helper and waits for its `ready` event (with the
 actual frame). If the user closes the window, the helper exits and the
 `Window` process ends with it. If the daemon dies, each helper sees end of
 stdin and closes, so no window outlives its daemon. The helper protocol is
-documented in [lib/claude_display/glimpse.ex](lib/claude_display/glimpse.ex).
+documented in [lib/glimpse.ex](lib/glimpse.ex).
 
 | Path | Purpose |
 | ---- | ------- |
-| `lib/claude_display/cli.ex` | `claude-display` command: parses arguments, prints JSON |
-| `lib/claude_display/client.ex` | Sends one request to the daemon |
-| `lib/claude_display/socket_server.ex` | Daemon side of the Unix socket |
-| `lib/claude_display/protocol.ex` | Request/response format and dispatch |
-| `lib/claude_display/windows.ex` | Window manager API: open, list, close |
-| `lib/claude_display/window.ex` | One window: owns the helper's port |
-| `lib/claude_display/window_options.ex` | Options every kind shares: position, size, on top, title |
-| `lib/claude_display/glimpse.ex` | Behaviour each glimpse implements; helper protocol |
-| `lib/claude_display/glimpses.ex` | Registry of glimpses |
-| `lib/claude_display/glimpses/image.ex` | Image kind: validates the path |
-| `lib/claude_display/paths.ex` | Socket and helper locations |
+| `lib/glimpse/cli.ex` | `glimpse` command: parses arguments, prints JSON |
+| `lib/glimpse/client.ex` | Sends one request to the daemon |
+| `lib/glimpse/socket_server.ex` | Daemon side of the Unix socket |
+| `lib/glimpse/protocol.ex` | Request/response format and dispatch |
+| `lib/glimpse/windows.ex` | Window manager API: open, list, close |
+| `lib/glimpse/window.ex` | One window: owns the helper's port |
+| `lib/glimpse/window_options.ex` | Options every kind shares: position, size, on top, title |
+| `lib/glimpse.ex` | Behaviour each glimpse implements; helper protocol |
+| `lib/glimpse/kinds.ex` | Registry of glimpse kinds |
+| `lib/glimpse/kinds/image.ex` | Image kind: validates the path |
+| `lib/glimpse/paths.ex` | Socket and helper locations |
 | `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers |
 | `native/Shared/GlimpseHost.swift` | Window shell shared by every helper |
 | `native/Shared/GlimpseFonts.swift` | House fonts: loads the title font for every helper |
 | `native/ImageGlimpse/main.swift` | Image helper |
 | `priv/fonts/` | Font files the helpers load |
-| `bin/claude-display` | CLI wrapper: runs the escript with the pinned Erlang |
-| `skill/claude-display/SKILL.md` | The skill that tells Claude how to use the tools |
+| `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |
+| `skill/glimpse/SKILL.md` | The skill that tells Claude how to use the tools |
 | `scripts/` | Install and uninstall the LaunchAgent, CLI link and skill |
 | `test/support/` | Fake glimpse and helper for tests |
 
@@ -209,11 +209,11 @@ documented in [lib/claude_display/glimpse.ex](lib/claude_display/glimpse.ex).
 
 The image glimpse is the template. For a new glimpse, say `text`:
 
-1. **Elixir:** `lib/claude_display/glimpses/text.ex` implementing
-   `ClaudeDisplay.Glimpse` (`kind/0`, `helper/0`, `cli_args/0`,
+1. **Elixir:** `lib/glimpse/kinds/text.ex` implementing
+   `Glimpse` (`kind/0`, `helper/0`, `cli_args/0`,
    `cli_switches/0`, `validate/1`), and add it to the default list in
-   `lib/claude_display/glimpses.ex`. Write its tests first, like
-   `test/claude_display/glimpses/image_test.exs`.
+   `lib/glimpse/kinds.ex`. Write its tests first, like
+   `test/glimpse/kinds/image_test.exs`.
 2. **Swift:** `native/TextGlimpse/main.swift` that calls
    `GlimpseHost.run(TextContent.self) { content in ... }` and returns the view
    and its natural size. The host provides the window, drag, right-click Close
@@ -221,5 +221,5 @@ The image glimpse is the template. For a new glimpse, say `text`:
 3. **Build:** add `{"text-glimpse", "native/TextGlimpse"}` to `:swift_helpers`
    in `mix.exs`.
 4. **Docs:** a row in the table above, and the command in
-   `skill/claude-display/SKILL.md`.
+   `skill/glimpse/SKILL.md`.
 5. **Install:** re-run `scripts/install-service.sh`.

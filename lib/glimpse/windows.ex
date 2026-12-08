@@ -1,14 +1,14 @@
-defmodule ClaudeDisplay.Windows do
+defmodule Glimpse.Windows do
   @moduledoc """
   The window manager API used by the daemon: open, list and close windows.
-  Windows run under `ClaudeDisplay.WindowSupervisor` and are found through
-  `ClaudeDisplay.WindowRegistry`.
+  Windows run under `Glimpse.WindowSupervisor` and are found through
+  `Glimpse.WindowRegistry`.
   """
 
-  alias ClaudeDisplay.{Glimpses, Window, WindowOptions}
+  alias Glimpse.{Kinds, Window, WindowOptions}
 
-  @registry ClaudeDisplay.WindowRegistry
-  @supervisor ClaudeDisplay.WindowSupervisor
+  @registry Glimpse.WindowRegistry
+  @supervisor Glimpse.WindowSupervisor
 
   @doc """
   Validates `params` (window options plus the kind's content parameters, string
@@ -19,7 +19,7 @@ defmodule ClaudeDisplay.Windows do
   def open(kind, params) when is_binary(kind) and is_map(params) do
     {window_params, content_params} = WindowOptions.split(params)
 
-    with {:ok, glimpse} <- Glimpses.fetch(kind),
+    with {:ok, glimpse} <- Kinds.fetch(kind),
          {:ok, window} <- WindowOptions.validate(window_params),
          {:ok, content} <- glimpse.validate(content_params) do
       id = "#{kind}-#{System.unique_integer([:positive, :monotonic])}"

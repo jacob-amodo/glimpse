@@ -1,4 +1,4 @@
-defmodule ClaudeDisplay.Client do
+defmodule Glimpse.Client do
   @moduledoc "Sends one request to the running daemon over its Unix socket."
 
   @timeout_ms 10_000
@@ -22,7 +22,7 @@ defmodule ClaudeDisplay.Client do
 
       {:error, reason} when reason in [:enoent, :econnrefused] ->
         {:error,
-         "claude-display daemon is not running (nothing at #{socket_path}). " <>
+         "glimpse daemon is not running (nothing at #{socket_path}). " <>
            "Install it with scripts/install-service.sh, or run `mix run --no-halt` in the repo."}
 
       {:error, reason} ->
