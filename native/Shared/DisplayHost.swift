@@ -89,7 +89,9 @@ enum DisplayHost {
             fail("\(error)")
         }
 
-        let screen = NSScreen.main ?? NSScreen.screens[0]
+        // The primary screen (with the menu bar) anchors coordinates, so they
+        // don't depend on which screen has focus.
+        guard let screen = NSScreen.screens.first else { fail("no screen") }
         let size = windowSize(config.window, natural: content.naturalSize, screen: screen)
         let origin = windowOrigin(config.window, size: size, screen: screen)
 

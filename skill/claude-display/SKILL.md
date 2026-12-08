@@ -1,0 +1,50 @@
+---
+name: claude-display
+description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions - or when the user asks to display, show, pop up, put on screen, list or close a display window. Not for images the user already has open.
+---
+
+# claude-display
+
+`claude-display` opens native, borderless windows that the user sees on their
+desktop. A background daemon keeps track of them. Every command prints one
+line of JSON; exit status 1 means `{"error": "..."}`.
+
+## Commands
+
+```bash
+claude-display open image /abs/or/relative/path.png [--x X --y Y --width W --height H --on-top --title TEXT]
+claude-display list            # open windows: id, kind, title, frame, opened_at
+claude-display close ID
+claude-display close --all
+claude-display kinds           # display kinds and their arguments
+claude-display ping            # is the daemon running?
+```
+
+`open` returns the window, for example
+`{"id":"image-7","kind":"image","title":"Plot","frame":{"x":100,"y":80,"width":640,"height":480},"opened_at":"..."}`.
+Keep the `id` to close it later.
+
+Geometry is in screen points, origin at the top-left of the main screen.
+Without a size the window takes the image's natural size, shrunk to fit 80 %
+of the screen; give only `--width` or `--height` to keep the aspect ratio.
+Without a position it is centred.
+
+Images: PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP.
+
+## Managing windows
+
+You manage the windows; the user can also close one from its right-click menu
+(and drag it to move it).
+
+- Give each window a short `--title`, so `list` tells you what is on screen.
+- Before opening, `list` and close windows that are no longer relevant, or
+  that this one replaces (for example the previous version of a plot).
+- Close your windows when the task they support is done, unless the user
+  wants to keep them.
+- Use `--on-top` only for something the user should keep in view while they
+  work in another app.
+- Tell the user in one line what you opened.
+
+If the daemon is not running, the error says so. Tell the user to run
+`scripts/install-service.sh` in the CLAUDE_DISPLAY repo; do not start it
+yourself.
