@@ -46,5 +46,5 @@ You manage the windows; the user can also close one from its right-click menu
 - Tell the user in one line what you opened.
 
 If the daemon is not running, the error says so. Tell the user to run
-`scripts/install-service.sh` in the CLAUDE_DISPLAY repo; do not start it
+`scripts/install-service.sh` in the GLIMPSE repo; do not start it
 yourself.

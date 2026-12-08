@@ -14,7 +14,7 @@ entries there if one is created, and link it from the README.
 
 **Context:** Units were renamed to glimpses; "ClaudeDisplay" no longer matched.
 **Options considered:** Glimpse for both product and unit (one word everywhere); a separate container name (Lantern, Aperture, Shutter, Periscope).
-**Decision:** App `:glimpse`, modules `Glimpse.*`, CLI and skill `glimpse`, LaunchAgent `com.amodo.glimpse`, socket `~/.glimpse/daemon.sock`, env `GLIMPSE_SOCKET`. The behaviour moves into the top module `Glimpse` (like `Plug`); the registry becomes `Glimpse.Kinds` with `Glimpse.Kinds.Image`, avoiding `Glimpse.Glimpse`. The repo folder keeps the name CLAUDE_DISPLAY.
+**Decision:** App `:glimpse`, modules `Glimpse.*`, CLI and skill `glimpse`, LaunchAgent `com.amodo.glimpse`, socket `~/.glimpse/daemon.sock`, env `GLIMPSE_SOCKET`. The behaviour moves into the top module `Glimpse` (like `Plug`); the registry becomes `Glimpse.Kinds` with `Glimpse.Kinds.Image`, avoiding `Glimpse.Glimpse`. The repo folder is `GLIMPSE`.
 **Why:** The user chose it.
 **Revisit if:** `glimpse` clashes with another command on the user's machines.
 
