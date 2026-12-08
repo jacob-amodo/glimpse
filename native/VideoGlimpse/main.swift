@@ -5,7 +5,7 @@
 //   {"type": "file", "path": "/abs/clip.mp4"}                     AVPlayer
 //   {"type": "url", "url": "https://.../index.m3u8"}              AVPlayer
 //   {"type": "youtube", "url": "https://www.youtube.com/watch?v=...",
-//    "start": 0, "ytdlp": "/path/to/yt-dlp"}                      yt-dlp, AVPlayer
+//    "start": 0, "max_height": 720, "ytdlp": "/path/to/yt-dlp"}                      yt-dlp, AVPlayer
 //   {"type": "rtsp", "url": "rtsp://...", "ffmpeg": "/path/to/ffmpeg"}
 //                                                                  ffmpeg -> JPEG frames
 //
@@ -25,6 +25,12 @@ struct VideoContent: Decodable {
     let audio: String?
     let volume: Float?
     let loop: Bool?
+    let maxHeight: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case type, path, url, start, ytdlp, ffmpeg, audio, volume, loop
+        case maxHeight = "max_height"
+    }
 }
 
 /// Size before the video's own is known (YouTube, RTSP, slow URLs).
@@ -57,7 +63,7 @@ GlimpseHost.run(VideoContent.self) { content in
     case let ("youtube", _, url?, ytdlp?, _):
         let video = AVVideo(audio: audio, loop: loop)
         player = video
-        video.openYouTube(url: url, ytdlp: ytdlp, start: content.start ?? 0)
+        video.openYouTube(url: url, ytdlp: ytdlp, start: content.start ?? 0, maxHeight: content.maxHeight ?? 720)
         return GlimpseContent(view: video.stage, naturalSize: defaultVideoSize)
 
     case let ("rtsp", _, url?, _, ffmpeg?):

@@ -34,7 +34,7 @@ Both answer from the CLI itself, without the daemon.
 | ------- | ----- | --------- |
 | `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
 | `web`   | A web page or local file (HTML, SVG, PDF), restyled with custom CSS | `URL [--css FILE] [--style CSS]` |
-| `video` | A YouTube link, video file, http(s)/HLS URL or RTSP camera stream | `SOURCE [--audio MODE] [--volume V] [--loop]` |
+| `video` | A YouTube link, video file, http(s)/HLS URL or RTSP camera stream | `SOURCE [--audio MODE] [--volume V] [--loop] [--max-height H]` |
 
 `image` is the basic tool and the template for the others (see
 [Adding a glimpse](#adding-a-glimpse)).
@@ -87,12 +87,12 @@ message.
 | ------ | --------- | ----- |
 | `.mp4`, `.m4v`, `.mov`, `.3gp` file (path or `file://`) | AVPlayer | |
 | http(s) video or HLS (`.m3u8`) URL | AVPlayer | |
-| YouTube link (watch, youtu.be, shorts, embed, live; `t=`/`start=` honoured) | yt-dlp resolves H.264 streams, AVPlayer plays them | `yt-dlp` |
+| YouTube link (watch, youtu.be, shorts, embed, live; `t=`/`start=` honoured) | yt-dlp finds YouTube's HLS playlist, AVPlayer streams it | `yt-dlp` |
 | `rtsp://` / `rtsps://` | ffmpeg re-encodes to JPEG frames | `ffmpeg` |
 
 `--audio hover` (default) plays sound only while the pointer is over the
 window; `always` and `off` do what they say. `--volume` is 0–1, default 0.5.
-RTSP has no sound. Files are checked before the window appears; YouTube and
+RTSP has no sound. YouTube plays at up to 720p; `--max-height 1080` allows more. Files are checked before the window appears; YouTube and
 RTSP connect behind the overlay. Without a size the window takes the video's
 size (files, URLs) or 960 × 540. Tools are looked up in the daemon's `PATH`,
 `~/.local/bin` and `/usr/local/bin`.

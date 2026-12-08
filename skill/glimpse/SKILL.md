@@ -47,7 +47,8 @@ files (HTML, SVG, PDF); `--css FILE` / `--style "CSS"` restyle the page (add
 `!important` to beat the page's own `!important` rules). Video: YouTube links
 (needs yt-dlp), .mp4/.m4v/.mov/.3gp files, http(s)/HLS URLs, `rtsp://` cameras
 (needs ffmpeg); `--audio hover|always|off` (default hover: sound only under the
-pointer), `--volume 0-1` (default 0.5), `--loop`. A blinking LOADING overlay
+pointer), `--volume 0-1` (default 0.5), `--loop`, `--max-height` (YouTube, default 720;
+raise only when asked). A blinking LOADING overlay
 shows until the first frame.
 
 ## Managing windows

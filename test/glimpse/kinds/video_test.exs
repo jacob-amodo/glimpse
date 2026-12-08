@@ -71,6 +71,20 @@ defmodule Glimpse.Kinds.VideoTest do
       end
     end
 
+    test "picks up to 720p unless max_height says otherwise" do
+      assert %{"max_height" => 720} = ok(@watch)
+      assert %{"max_height" => 1080} = ok(@watch, %{"max_height" => 1080})
+    end
+
+    test "rejects a bad max_height" do
+      for value <- [100, 4320, 720.5, "720"] do
+        assert {:error, msg} = Video.validate(%{"source" => @watch, "max_height" => value}),
+               inspect(value)
+
+        assert msg =~ "max_height"
+      end
+    end
+
     test "needs yt-dlp" do
       without_tool("yt-dlp")
       assert {:error, msg} = Video.validate(%{"source" => @watch})
@@ -101,7 +115,8 @@ defmodule Glimpse.Kinds.VideoTest do
   describe "direct URLs and files" do
     test "accepts http(s) video and HLS URLs" do
       url = "https://example.com/live/index.m3u8"
-      assert %{"type" => "url", "url" => ^url} = ok(url)
+      assert %{"type" => "url", "url" => ^url} = content = ok(url)
+      refute Map.has_key?(content, "max_height")
     end
 
     test "accepts an existing video file as a path or file URL", %{tmp_dir: dir} do

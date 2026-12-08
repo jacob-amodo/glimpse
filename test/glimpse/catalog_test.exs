@@ -48,7 +48,7 @@ defmodule Glimpse.CatalogTest do
             [
               %{
                 usage:
-                  "glimpse open video SOURCE [--audio AUDIO] [--volume VOLUME] [--loop] [window options]"
+                  "glimpse open video SOURCE [--audio AUDIO] [--volume VOLUME] [--loop] [--max-height MAX_HEIGHT] [window options]"
               }
               | _
             ]} =
