@@ -163,8 +163,13 @@ defmodule ClaudeDisplay.Window do
     ArgumentError -> :closed
   end
 
-  defp reply_closed(%{closing: nil}), do: :ok
-  defp reply_closed(%{closing: from}), do: GenServer.reply(from, :ok)
+  # Unregisters first, so `list` no longer shows the window once close returns
+  # (the registry's own cleanup on process exit is asynchronous).
+  defp reply_closed(state) do
+    :ok = Registry.unregister(ClaudeDisplay.WindowRegistry, state.info.id)
+    if state.closing, do: GenServer.reply(state.closing, :ok)
+    :ok
+  end
 
   # Closing the port ends the helper's stdin; a helper that ignores that is
   # killed by OS pid.
