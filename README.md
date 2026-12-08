@@ -7,6 +7,17 @@ from its right-click menu.
 
 Project code: PDEV. Design decisions: [docs/design-log.md](docs/design-log.md).
 
+## Design principles
+
+Every change is judged against these four.
+
+| Principle | In this repo |
+| --- | --- |
+| **Composition** | A display is assembled from shared parts: the `DisplayHost` window shell, a kind's content view, `DisplayFonts`. Several windows combine into one layout instead of special cases. |
+| **Modularity** | One goal per unit, contract first. Each kind is an Elixir module plus a Swift helper; units depend only on each other's contracts. |
+| **Reusability** | Shared code exists once (`DisplayHost`, `DisplayFonts`, `WindowOptions`, the protocol). A new kind supplies only its content. |
+| **Adaptability** | Nothing assumes one screen setup, kind or font: displays are measured at run time, kinds are registered, the protocol takes new commands without breaking old ones. |
+
 ## Display tools
 
 | Kind    | Shows | Arguments |
