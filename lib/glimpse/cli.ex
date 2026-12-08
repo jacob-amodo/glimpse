@@ -84,8 +84,13 @@ defmodule Glimpse.CLI do
     do: {:error, "unknown command #{inspect(command)}; see `glimpse help`"}
 
   defp open_params(glimpse, args) do
+    switches = glimpse.cli_switches()
+    parse_types = Enum.map(switches, fn {key, type} -> {key, option_parser_type(type)} end)
+
     {options, positional, invalid} =
-      OptionParser.parse(args, strict: @window_switches ++ glimpse.cli_switches())
+      OptionParser.parse(args, strict: @window_switches ++ parse_types)
+
+    options = Enum.map(options, &expand_path_switch(&1, switches))
 
     specs = glimpse.cli_args()
 
@@ -120,8 +125,19 @@ defmodule Glimpse.CLI do
     end)
   end
 
+  defp option_parser_type(:path), do: :string
+  defp option_parser_type(type), do: type
+
+  defp expand_path_switch({key, value}, switches) do
+    if Keyword.get(switches, key) == :path, do: {key, Path.expand(value)}, else: {key, value}
+  end
+
   defp convert(:string, raw), do: {:ok, raw}
   defp convert(:path, raw), do: {:ok, Path.expand(raw)}
+
+  defp convert(:url, raw) do
+    if raw =~ ~r/^[a-z][a-z0-9+.-]*:/i, do: {:ok, raw}, else: {:ok, Path.expand(raw)}
+  end
 
   defp convert(:number, raw) do
     case Float.parse(raw) do

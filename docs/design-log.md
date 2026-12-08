@@ -4,6 +4,24 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-08: Web glimpse: WKWebView with injected CSS, loaded before showing
+
+> **User prompt**
+> Create a web glimpse, with custom CSS
+
+> **User prompt**
+> So a glimpse to display stylised web sites
+
+**Context:** Claude needs to show web pages and HTML reports, restyled to the user's taste.
+**Options considered:**
+- CSS input: a file only (Claude must write one); inline text only (awkward for long sheets); both, `--style` after `--css`. Chose both.
+- Injection point: document start (page styles later in the document win ties) or document end (ours wins ties). Chose end; the load wait hides the unstyled flash.
+- Showing: open the window at once (load errors invisible to Claude) or load first, up to 4 s (under the daemon's 5 s ready timeout). Chose load first; a slow page is shown anyway, a failed one is an error.
+- Interaction: a browser (clicks follow links) or a display (clicks drag, like every glimpse). Chose display; the wheel still scrolls.
+**Decision:** `glimpse open web URL [--css FILE] [--style CSS]`. URL is http(s), `file://` or a path. New CLI types: `:url` arguments (kept if they have a scheme, else expanded as a path) and `:path` switches (expanded). Right-click handling moves from the container view to the window, so a content view (WKWebView has its own menu) can't hide Close.
+**Why:** Decided by Claude.
+**Revisit if:** users want to click links or type into pages, or pages routinely need more than 4 s.
+
 ## 2026-12-08: Glimpses describe themselves; Claude finds them with `glimpse find`
 
 > **User prompt**

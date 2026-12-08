@@ -33,6 +33,7 @@ Both answer from the CLI itself, without the daemon.
 | Name    | Shows | Arguments |
 | ------- | ----- | --------- |
 | `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
+| `web`   | A web page or local file (HTML, SVG, PDF), restyled with custom CSS | `URL [--css FILE] [--style CSS]` |
 
 `image` is the basic tool and the template for the others (see
 [Adding a glimpse](#adding-a-glimpse)).
@@ -58,6 +59,22 @@ screen. Without a size the window takes the image's natural size, at most 80 %
 of the screen; give one of `--width`/`--height` to keep the aspect ratio.
 Without a position it is centred. `--on-top` keeps it above other apps;
 otherwise it goes behind whichever app the user clicks next.
+
+### Web glimpse
+
+A borderless window showing a web page or local file, with your own CSS
+injected after the page's styles (so it wins ties; use `!important` to beat
+the page's own `!important` rules). `--css` reads a file, `--style` takes CSS
+text; with both, `--style` comes last. The page loads before the window
+appears: a page that fails to load is an error, and one still loading after
+4 s is shown anyway. Without a size the window is 1024 × 768, shrunk to fit.
+It scrolls with the wheel or trackpad; clicks drag the window, as in every
+glimpse, so links can't be followed.
+
+```bash
+glimpse open web https://example.com --css theme.css --title "Example, themed"
+glimpse open web report.html --style "body { font: 15px 'Avenir Next' }"
+```
 
 ### Fonts
 
@@ -184,7 +201,7 @@ flowchart LR
     CLI -->|"kinds, find<br/>(no daemon)"| Catalog["Catalog<br/>name, description, tags"]
     Catalog -->|reads| Kinds
 
-    W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-glimpse<br/>(Swift: GlimpseHost + ImageGlimpse)"]
+    W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-glimpse, web-glimpse<br/>(Swift: GlimpseHost + ImageGlimpse / WebGlimpse)"]
     User((User)) -->|right-click Close, drag| Helper
 ```
 
@@ -207,12 +224,14 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse.ex` | Behaviour each glimpse implements; helper protocol |
 | `lib/glimpse/kinds.ex` | Registry: finds every `Glimpse` module, checks its metadata |
 | `lib/glimpse/kinds/image.ex` | Image glimpse: metadata, validates the path |
+| `lib/glimpse/kinds/web.ex` | Web glimpse: metadata, validates the URL and CSS |
 | `lib/glimpse/catalog.ex` | `kinds` and `find`: metadata and word search |
 | `lib/glimpse/paths.ex` | Socket and helper locations |
 | `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers |
 | `native/Shared/GlimpseHost.swift` | Window shell shared by every helper |
 | `native/Shared/GlimpseFonts.swift` | House fonts: loads the title font for every helper |
 | `native/ImageGlimpse/main.swift` | Image helper |
+| `native/WebGlimpse/main.swift` | Web helper: WKWebView, injects the CSS, waits for the load |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |
 | `skill/glimpse/SKILL.md` | The skill that tells Claude how to use the tools |
