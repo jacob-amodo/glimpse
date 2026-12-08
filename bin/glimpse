@@ -1,0 +1,19 @@
+#!/bin/sh
+# glimpse CLI. Runs the escript with the Erlang pinned in .tool-versions,
+# found directly in asdf's install folder, so it works from shells without asdf
+# on PATH (such as Claude's). Build it with scripts/install-service.sh.
+set -eu
+
+repo=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
+script="$repo/_build/escript/glimpse"
+erlang=$(awk '$1 == "erlang" { print $2 }' "$repo/.tool-versions")
+escript="${ASDF_DATA_DIR:-$HOME/.asdf}/installs/erlang/$erlang/bin/escript"
+
+if [ ! -f "$script" ]; then
+  echo '{"error":"glimpse is not built; run scripts/install-service.sh"}'
+  exit 1
+fi
+if [ -x "$escript" ]; then
+  exec "$escript" "$script" "$@"
+fi
+exec escript "$script" "$@"

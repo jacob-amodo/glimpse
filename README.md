@@ -1,14 +1,80 @@
-# ClaudeDisplay
+# Glimpse
 
-An Elixir/OTP application. **Status: scaffold only.** The supervision tree is
-empty and `ClaudeDisplay.hello/0` is a placeholder until the real modules are
-designed.
+Glimpses: native, borderless macOS windows Claude opens through a skill to
+show the user something. Claude opens, lists and closes them with the
+`glimpse` command; the user can drag a window to move it, and close it
+from its right-click menu.
 
 Project code: PDEV. Design decisions: [docs/design-log.md](docs/design-log.md).
 
-## What it does
+## Design principles
 
-TODO: describe the purpose of ClaudeDisplay once it is decided.
+Every change is judged against these four.
+
+| Principle | In this repo |
+| --- | --- |
+| **Composition** | A glimpse is assembled from shared parts: the `GlimpseHost` window shell, its content view, `GlimpseFonts`. Several windows combine into one layout instead of special cases. |
+| **Modularity** | One goal per unit, contract first. Each glimpse is an Elixir module plus a Swift helper; units depend only on each other's contracts. |
+| **Reusability** | Shared code exists once (`GlimpseHost`, `GlimpseFonts`, `WindowOptions`, the protocol). A new glimpse supplies only its content. |
+| **Adaptability** | Nothing assumes one screen setup, kind or font: displays are measured at run time, glimpses are registered, the protocol takes new commands without breaking old ones. |
+
+## Glimpses
+
+| Kind    | Shows | Arguments |
+| ------- | ----- | --------- |
+| `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
+
+`image` is the basic tool and the template for the others (see
+[Adding a glimpse](#adding-a-glimpse)).
+
+### Image glimpse
+
+A borderless window containing an image. Right-click brings up a menu with
+**Close**. Claude mostly manages these windows itself: it gives each a title,
+closes the ones that are no longer relevant, and replaces old versions (rules
+in [skill/glimpse/SKILL.md](skill/glimpse/SKILL.md)).
+
+```bash
+glimpse open image plot.png --title "Loss curve"
+glimpse open image photo.jpg --x 100 --y 80 --width 400 --on-top
+glimpse list
+glimpse close image-7
+glimpse close --all
+```
+
+Each command prints one line of JSON; exit status 1 means `{"error": "..."}`.
+Positions and sizes are in screen points from the top-left of the primary
+screen. Without a size the window takes the image's natural size, at most 80 %
+of the screen; give one of `--width`/`--height` to keep the aspect ratio.
+Without a position it is centred. `--on-top` keeps it above other apps;
+otherwise it goes behind whichever app the user clicks next.
+
+### Fonts
+
+Titles and subtitles in glimpses use **Draft Extended**
+(`priv/fonts/DraftExtended-Regular.otf`), a font traced from Nebiolo's 1952
+Microgramma Extended specimen in the Fonts project. It has capitals, figures and
+basic punctuation only, so Swift code gets it through `GlimpseFonts.title(size:)`
+and upper-cases text with `GlimpseFonts.titleText(_:)`. Re-copy the `.otf` from
+the Fonts project when it changes.
+
+## Install (daemon, CLI and skill)
+
+The daemon always runs in the background, so commands answer in about 0.2 s.
+
+```bash
+scripts/install-service.sh
+```
+
+This builds everything, then installs:
+
+- the daemon as a launchd LaunchAgent, `com.amodo.glimpse` (starts at
+  login, restarted if it dies; log in `~/.glimpse/daemon.log`),
+- the CLI as `~/.local/bin/glimpse` (a link to `bin/glimpse`),
+- the Claude skill as `~/.claude/skills/glimpse`.
+
+Re-run it after pulling changes. `scripts/uninstall-service.sh` removes all
+three.
 
 ## Development setup
 
@@ -19,16 +85,18 @@ TODO: describe the purpose of ClaudeDisplay once it is decided.
 | Erlang  | 28.5.0.9       | `.tool-versions` |
 | Elixir  | 1.20.5-otp-28  | `.tool-versions` |
 | OpenSSL | 3.5.x (for Erlang's `crypto`/`ssl`) | build flag below |
+| Swift   | 6.x (`swiftc`, Xcode Command Line Tools) | — |
 
-Versions are managed with [asdf](https://asdf-vm.com). Make sure its shims are on
-your `PATH` (for example in `~/.zshrc`):
+Install the Command Line Tools with `xcode-select --install` if `swiftc` is
+missing. Erlang and Elixir are managed with [asdf](https://asdf-vm.com). Make
+sure its shims are on your `PATH` (for example in `~/.zshrc`):
 
 ```sh
 export PATH="$HOME/.asdf/shims:$PATH"
 ```
 
 Erlang needs OpenSSL headers to build `crypto`, and Elixir's `mix` won't run
-without `crypto`. Without Homebrew, build OpenSSL from source first:
+without `crypto`. Build OpenSSL from source first:
 
 ```sh
 # from an unpacked openssl-3.5.x source tarball (check its .sha256)
@@ -37,7 +105,7 @@ without `crypto`. Without Homebrew, build OpenSSL from source first:
 make -j"$(sysctl -n hw.ncpu)" && make install_sw
 ```
 
-Then install Erlang and Elixir:
+Then install Erlang and Elixir (wx is not needed: windows are drawn in Swift):
 
 ```sh
 asdf plugin add erlang && asdf plugin add elixir
@@ -50,13 +118,24 @@ mix local.hex --force && mix local.rebar --force
 
 ```sh
 mix deps.get
-mix test               # unit tests and doctests
+mix compile            # Elixir, plus the Swift helpers into priv/native/bin
+mix test               # unit and integration tests; draws no windows
+mix test --only gui    # drives the real Swift helper: opens windows briefly
 mix check              # format check, warnings-as-errors compile, Credo, Dialyzer, tests
-iex -S mix             # run the app in a shell
 ```
 
-The first `mix dialyzer` run builds the PLT in `priv/plts/` (git-ignored) and takes
-a few minutes. Later runs are fast.
+Tests use a fake helper (`test/support/bin/fake-glimpse`), so they run without
+a screen. To try the daemon without installing it, run it on another socket:
+
+```sh
+export GLIMPSE_SOCKET=/tmp/cd-dev.sock
+mix run --no-halt &                      # the daemon
+MIX_ENV=prod mix escript.build           # the CLI, into _build/escript
+bin/glimpse open image some.png
+```
+
+The first `mix dialyzer` run builds the PLT in `priv/plts/` (git-ignored) and
+takes a few minutes.
 
 ### Pre-commit hook
 
@@ -66,30 +145,81 @@ Enable it once per clone:
 git config core.hooksPath .githooks
 ```
 
-It refuses a commit that fails `mix format --check-formatted`, a warnings-as-errors
-compile or `mix credo --strict`.
+It refuses a commit that fails `mix format --check-formatted`, a
+warnings-as-errors compile (which also builds the Swift helpers) or
+`mix credo --strict`.
 
 ### Conventions
 
 The Amodo software guidelines apply, with Elixir naming in place of camelCase
 (snake_case functions and variables, CamelCase modules); see the design log.
-Units go in names: `temp_c`, `pressure_kpa`, `flowrate_m3_h`. Every public
-function gets an `@spec`.
+Swift follows Swift's own conventions (camelCase). Units go in names:
+`timeout_ms`. Every public Elixir function gets an `@spec`.
 
 ## Architecture
 
 ```mermaid
-flowchart TD
-    App["ClaudeDisplay.Application<br/>(OTP application)"] --> Sup["ClaudeDisplay.Supervisor<br/>one_for_one"]
-    Sup -.-> Workers["worker processes<br/>(none yet)"]
-    API["ClaudeDisplay<br/>(public API)"]
+flowchart LR
+    Claude["Claude<br/>(skill/glimpse)"] -->|runs| CLI["bin/glimpse<br/>Glimpse.CLI (escript)"]
+    CLI -->|"JSON lines<br/>~/.glimpse/daemon.sock"| Server
+
+    subgraph Daemon["Daemon: OTP release under launchd"]
+        Server["SocketServer<br/>+ Protocol"] --> Windows["Windows<br/>(open/list/close)"]
+        Windows -->|validate| Kinds["Kinds registry<br/>Glimpse behaviour<br/>Kinds.Image"]
+        Windows -->|start_child| Sup["WindowSupervisor"]
+        Sup --> W1["Window<br/>(one per window)"]
+        Registry["WindowRegistry<br/>id → info"] -.- W1
+    end
+
+    W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-glimpse<br/>(Swift: GlimpseHost + ImageGlimpse)"]
+    User((User)) -->|right-click Close, drag| Helper
 ```
+
+Lifecycle: `open` validates the parameters in Elixir, starts a `Window`
+process, which starts the helper and waits for its `ready` event (with the
+actual frame). If the user closes the window, the helper exits and the
+`Window` process ends with it. If the daemon dies, each helper sees end of
+stdin and closes, so no window outlives its daemon. The helper protocol is
+documented in [lib/glimpse.ex](lib/glimpse.ex).
 
 | Path | Purpose |
 | ---- | ------- |
-| `lib/claude_display.ex` | Public API (placeholder) |
-| `lib/claude_display/application.ex` | OTP application; starts the top-level supervisor |
-| `test/` | ExUnit tests and doctests |
-| `docs/design-log.md` | Design decisions and why |
-| `.credo.exs`, `.formatter.exs` | Lint and format config |
-| `.githooks/pre-commit` | Format, compile and Credo checks before each commit |
+| `lib/glimpse/cli.ex` | `glimpse` command: parses arguments, prints JSON |
+| `lib/glimpse/client.ex` | Sends one request to the daemon |
+| `lib/glimpse/socket_server.ex` | Daemon side of the Unix socket |
+| `lib/glimpse/protocol.ex` | Request/response format and dispatch |
+| `lib/glimpse/windows.ex` | Window manager API: open, list, close |
+| `lib/glimpse/window.ex` | One window: owns the helper's port |
+| `lib/glimpse/window_options.ex` | Options every kind shares: position, size, on top, title |
+| `lib/glimpse.ex` | Behaviour each glimpse implements; helper protocol |
+| `lib/glimpse/kinds.ex` | Registry of glimpse kinds |
+| `lib/glimpse/kinds/image.ex` | Image kind: validates the path |
+| `lib/glimpse/paths.ex` | Socket and helper locations |
+| `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers |
+| `native/Shared/GlimpseHost.swift` | Window shell shared by every helper |
+| `native/Shared/GlimpseFonts.swift` | House fonts: loads the title font for every helper |
+| `native/ImageGlimpse/main.swift` | Image helper |
+| `priv/fonts/` | Font files the helpers load |
+| `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |
+| `skill/glimpse/SKILL.md` | The skill that tells Claude how to use the tools |
+| `scripts/` | Install and uninstall the LaunchAgent, CLI link and skill |
+| `test/support/` | Fake glimpse and helper for tests |
+
+## Adding a glimpse
+
+The image glimpse is the template. For a new glimpse, say `text`:
+
+1. **Elixir:** `lib/glimpse/kinds/text.ex` implementing
+   `Glimpse` (`kind/0`, `helper/0`, `cli_args/0`,
+   `cli_switches/0`, `validate/1`), and add it to the default list in
+   `lib/glimpse/kinds.ex`. Write its tests first, like
+   `test/glimpse/kinds/image_test.exs`.
+2. **Swift:** `native/TextGlimpse/main.swift` that calls
+   `GlimpseHost.run(TextContent.self) { content in ... }` and returns the view
+   and its natural size. The host provides the window, drag, right-click Close
+   and the protocol.
+3. **Build:** add `{"text-glimpse", "native/TextGlimpse"}` to `:swift_helpers`
+   in `mix.exs`.
+4. **Docs:** a row in the table above, and the command in
+   `skill/glimpse/SKILL.md`.
+5. **Install:** re-run `scripts/install-service.sh`.

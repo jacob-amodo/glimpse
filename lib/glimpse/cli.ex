@@ -1,0 +1,157 @@
+defmodule Glimpse.CLI do
+  @moduledoc """
+  The `glimpse` command, the interface Claude uses (through the skill in
+  `skill/glimpse`). It is a thin client: it talks to the always-running
+  daemon and prints the result as one line of JSON.
+
+      glimpse open image PATH [--x X --y Y --width W --height H --on-top --title T]
+      glimpse list
+      glimpse close ID
+      glimpse close --all
+      glimpse kinds
+      glimpse ping
+
+  Exit status 0 on success, 1 on error (with `{"error": "..."}` on stdout).
+  """
+
+  alias Glimpse.{Client, Kinds, Paths}
+
+  @window_switches [
+    x: :float,
+    y: :float,
+    width: :float,
+    height: :float,
+    on_top: :boolean,
+    title: :string
+  ]
+
+  @doc "Escript entry point: runs `run/1`, prints its output and halts."
+  @spec main([String.t()]) :: no_return()
+  def main(argv) do
+    {status, output} = run(argv)
+    IO.puts(output)
+    System.halt(status)
+  end
+
+  @doc "Runs a command against the daemon; returns `{exit_status, output}`."
+  @spec run([String.t()]) :: {0 | 1, String.t()}
+  def run(argv) do
+    with {:request, request} <- parse(argv),
+         {:ok, result} <- Client.request(request, Paths.socket()) do
+      {0, JSON.encode!(result)}
+    else
+      {:help, text} -> {0, text}
+      {:error, message} -> {1, JSON.encode!(%{error: message})}
+    end
+  end
+
+  @doc """
+  Turns command-line arguments into a `Glimpse.Protocol` request,
+  without contacting the daemon.
+  """
+  @spec parse([String.t()]) :: {:request, map()} | {:help, String.t()} | {:error, String.t()}
+  def parse(argv)
+
+  def parse(help) when help in [[], ["help"], ["--help"], ["-h"]], do: {:help, help_text()}
+  def parse(["list"]), do: {:request, %{"op" => "list"}}
+  def parse(["kinds"]), do: {:request, %{"op" => "kinds"}}
+  def parse(["ping"]), do: {:request, %{"op" => "ping"}}
+  def parse(["close", "--all"]), do: {:request, %{"op" => "close_all"}}
+  def parse(["close", "-" <> _option]), do: {:error, "close takes a window id or --all"}
+  def parse(["close", id]), do: {:request, %{"op" => "close", "id" => id}}
+  def parse(["close" | _rest]), do: {:error, "close takes a window id or --all"}
+
+  def parse(["open", kind | args]) do
+    with {:ok, glimpse} <- Kinds.fetch(kind),
+         {:ok, params} <- open_params(glimpse, args) do
+      {:request, %{"op" => "open", "kind" => kind, "params" => params}}
+    end
+  end
+
+  def parse(["open"]), do: {:error, "open needs a glimpse: #{kind_names()}"}
+
+  def parse([command | _rest]),
+    do: {:error, "unknown command #{inspect(command)}; see `glimpse help`"}
+
+  defp open_params(glimpse, args) do
+    {options, positional, invalid} =
+      OptionParser.parse(args, strict: @window_switches ++ glimpse.cli_switches())
+
+    specs = glimpse.cli_args()
+
+    cond do
+      invalid != [] ->
+        {:error,
+         "invalid option(s) for #{glimpse.kind()}: #{Enum.map_join(invalid, ", ", &elem(&1, 0))}"}
+
+      length(positional) != length(specs) ->
+        {:error,
+         "#{glimpse.kind()} takes #{length(specs)} argument(s): #{Enum.map_join(specs, " ", &elem(&1, 0))}"}
+
+      true ->
+        with {:ok, values} <- convert_args(specs, positional) do
+          {:ok,
+           Map.merge(
+             Map.new(options, fn {key, value} -> {Atom.to_string(key), value} end),
+             values
+           )}
+        end
+    end
+  end
+
+  defp convert_args(specs, positional) do
+    specs
+    |> Enum.zip(positional)
+    |> Enum.reduce_while({:ok, %{}}, fn {{name, type}, raw}, {:ok, acc} ->
+      case convert(type, raw) do
+        {:ok, value} -> {:cont, {:ok, Map.put(acc, name, value)}}
+        :error -> {:halt, {:error, "#{name}: expected a #{type}, got #{inspect(raw)}"}}
+      end
+    end)
+  end
+
+  defp convert(:string, raw), do: {:ok, raw}
+  defp convert(:path, raw), do: {:ok, Path.expand(raw)}
+
+  defp convert(:number, raw) do
+    case Float.parse(raw) do
+      {value, ""} -> {:ok, value}
+      _other -> :error
+    end
+  end
+
+  defp usage_args(glimpse),
+    do: Enum.map_join(glimpse.cli_args(), " ", fn {name, _type} -> String.upcase(name) end)
+
+  defp kind_names, do: Enum.map_join(Kinds.all(), ", ", & &1.kind())
+
+  defp help_text do
+    kinds =
+      Enum.map_join(
+        Kinds.all(),
+        "\n",
+        &"  glimpse open #{&1.kind()} #{usage_args(&1)} [window options]"
+      )
+
+    """
+    glimpse: show things to the user in borderless windows.
+
+    #{kinds}
+      glimpse list               open windows, as JSON
+      glimpse close ID           close one window
+      glimpse close --all        close every window
+      glimpse kinds              glimpses and their arguments
+      glimpse ping               check the daemon is running
+
+    Window options (screen points, origin top-left of the main screen):
+      --x N --y N           top-left corner (default: centred)
+      --width N --height N  size (default: natural size, at most 80 % of the screen;
+                            give one to keep the aspect ratio)
+      --on-top              float above other windows
+      --title TEXT          label shown in `list`
+
+    Output is one line of JSON. Exit status 1 means {"error": "..."}.
+    The user can also close a window from its right-click menu.\
+    """
+  end
+end

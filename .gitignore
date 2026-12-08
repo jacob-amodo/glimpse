@@ -20,7 +20,7 @@ erl_crash.dump
 *.ez
 
 # Ignore package tarball (built via "mix hex.build").
-claude_display-*.tar
+glimpse-*.tar
 
 
 # Dialyzer PLTs (rebuilt locally)
@@ -37,3 +37,6 @@ claude_display-*.tar
 # Secrets
 .env
 .env.*
+
+# Build output: the native window helpers
+/priv/native/
