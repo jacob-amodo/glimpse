@@ -9,6 +9,8 @@ defmodule ClaudeDisplay.Displays.Image do
 
   @behaviour ClaudeDisplay.Display
 
+  @extensions ~w(.png .jpg .jpeg .gif .tif .tiff .bmp .heic .webp)
+
   @impl true
   def kind, do: "image"
 
@@ -22,5 +24,46 @@ defmodule ClaudeDisplay.Displays.Image do
   def cli_switches, do: []
 
   @impl true
-  def validate(_params), do: raise("not implemented")
+  def validate(%{"path" => path} = params) when is_binary(path) do
+    with :ok <- no_extra_keys(params),
+         :ok <- absolute(path),
+         :ok <- supported(path),
+         :ok <- regular_file(path) do
+      {:ok, %{"path" => path}}
+    end
+  end
+
+  def validate(_params),
+    do: {:error, "image: path is required (an absolute path to an image file)"}
+
+  defp no_extra_keys(params) do
+    case Map.keys(params) -- ["path"] do
+      [] -> :ok
+      extra -> {:error, "image: unknown parameters #{Enum.map_join(extra, ", ", &inspect/1)}"}
+    end
+  end
+
+  defp absolute(path) do
+    if Path.type(path) == :absolute,
+      do: :ok,
+      else: {:error, "image: path must be absolute, got #{path}"}
+  end
+
+  defp supported(path) do
+    extension = path |> Path.extname() |> String.downcase()
+
+    if extension in @extensions,
+      do: :ok,
+      else:
+        {:error,
+         "image: unsupported file type #{inspect(extension)} (supported: #{Enum.join(@extensions, " ")})"}
+  end
+
+  defp regular_file(path) do
+    case File.stat(path) do
+      {:ok, %File.Stat{type: :regular}} -> :ok
+      {:ok, _stat} -> {:error, "image: not a regular file: #{path}"}
+      {:error, reason} -> {:error, "image: cannot read #{path}: #{:file.format_error(reason)}"}
+    end
+  end
 end

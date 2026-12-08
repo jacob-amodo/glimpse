@@ -1,22 +1,16 @@
 defmodule ClaudeDisplay do
   @moduledoc """
-  Public API of the `ClaudeDisplay` application.
+  Display tools Claude can call: native windows that show things to the user,
+  opened, listed and closed through the `claude-display` command.
 
-  TODO: placeholder from the scaffold. Replace `hello/0` with the real API once
-  the modules and their contracts are designed (see `docs/design-log.md`).
+  The pieces, from the outside in:
+
+    * `ClaudeDisplay.CLI`: the `claude-display` command (thin client).
+    * `ClaudeDisplay.Client` and `ClaudeDisplay.SocketServer`: JSON lines over
+      a Unix socket, `ClaudeDisplay.Protocol` defines the requests.
+    * `ClaudeDisplay.Windows`: open/list/close, one `ClaudeDisplay.Window`
+      process per window.
+    * `ClaudeDisplay.Display`: the behaviour each display kind implements, with
+      a native helper per kind (`native/`).
   """
-
-  @doc """
-  Smoke-test function kept so the scaffold has one doctest and one test.
-
-  ## Examples
-
-      iex> ClaudeDisplay.hello()
-      :world
-
-  """
-  @spec hello() :: :world
-  def hello do
-    :world
-  end
 end

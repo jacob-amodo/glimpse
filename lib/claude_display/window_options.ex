@@ -32,5 +32,27 @@ defmodule ClaudeDisplay.WindowOptions do
   numbers; `on_top` boolean; `title` string. Rejects unknown keys.
   """
   @spec validate(map()) :: {:ok, t()} | {:error, String.t()}
-  def validate(_params), do: raise("not implemented")
+  def validate(params) do
+    case Enum.find(params, fn {key, value} -> not valid?(key, value) end) do
+      nil -> {:ok, params}
+      {key, value} -> {:error, message(key, value)}
+    end
+  end
+
+  defp valid?(key, value) when key in ["x", "y"], do: is_number(value)
+  defp valid?(key, value) when key in ["width", "height"], do: is_number(value) and value > 0
+  defp valid?("on_top", value), do: is_boolean(value)
+  defp valid?("title", value), do: is_binary(value)
+  defp valid?(_key, _value), do: false
+
+  defp message(key, value) when key in @keys,
+    do: "#{key}: invalid value #{inspect(value)} (#{expected(key)})"
+
+  defp message(key, _value),
+    do: "unknown window option #{inspect(key)} (known: #{Enum.join(@keys, ", ")})"
+
+  defp expected(key) when key in ["x", "y"], do: "expected a number"
+  defp expected(key) when key in ["width", "height"], do: "expected a positive number"
+  defp expected("on_top"), do: "expected true or false"
+  defp expected("title"), do: "expected a string"
 end

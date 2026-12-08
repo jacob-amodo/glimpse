@@ -46,8 +46,11 @@ defmodule ClaudeDisplay.Display do
   """
   @callback cli_args() :: [{String.t(), arg_type()}]
 
-  @doc "Extra `OptionParser` switches for this kind (e.g. `[font_size: :float]`)."
-  @callback cli_switches() :: OptionParser.options()
+  @typedoc "`OptionParser` switch types, as given to its `:strict` option."
+  @type switch_type :: :boolean | :count | :integer | :float | :string
+
+  @doc "Extra command-line switches for this kind (e.g. `[font_size: :float]`)."
+  @callback cli_switches() :: [{atom(), switch_type()}]
 
   @doc """
   Validates the kind-specific parameters (string keys, as decoded from JSON)

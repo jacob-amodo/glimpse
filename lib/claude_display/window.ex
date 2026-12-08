@@ -9,7 +9,13 @@ defmodule ClaudeDisplay.Window do
   `t:info/0` as the value.
   """
 
-  use GenServer
+  use GenServer, restart: :temporary
+
+  require Logger
+
+  alias ClaudeDisplay.Paths
+
+  @max_line 1_048_576
 
   @typedoc "What `list` and `open` report about a window."
   @type info :: %{
@@ -35,11 +41,145 @@ defmodule ClaudeDisplay.Window do
 
   @doc """
   Closes the window and waits for the helper to exit. Kills the helper if it
-  has not exited within `:close_timeout_ms` (default 2000).
+  has not exited within `:close_timeout_ms` (default 2000). Returns `:ok` even
+  if the window had already gone.
   """
   @spec close(pid()) :: :ok
-  def close(_pid), do: raise("not implemented")
+  def close(pid) do
+    # Wait for the process to end too, so the registry no longer lists it.
+    ref = Process.monitor(pid)
+
+    try do
+      GenServer.call(pid, :close, close_timeout() + 1_000)
+    catch
+      :exit, _reason -> :ok
+    end
+
+    receive do
+      {:DOWN, ^ref, :process, ^pid, _reason} -> :ok
+    end
+  end
 
   @impl true
-  def init(_arg), do: raise("not implemented")
+  def init({id, display, window, content}) do
+    Process.flag(:trap_exit, true)
+    helper = Paths.helper(display.helper())
+
+    with :ok <- executable(helper),
+         port = open_port(helper, window, content),
+         {:ok, frame} <- await_ready(port, ready_timeout()) do
+      info = %{
+        id: id,
+        kind: display.kind(),
+        title: Map.get(window, "title"),
+        frame: frame,
+        opened_at: DateTime.utc_now() |> DateTime.to_iso8601()
+      }
+
+      {:ok, _owner} = Registry.register(ClaudeDisplay.WindowRegistry, id, info)
+      {:ok, %{port: port, info: info, closing: nil}}
+    else
+      {:error, message, port} ->
+        kill(port)
+        {:stop, {:shutdown, message}}
+
+      {:error, message} ->
+        {:stop, {:shutdown, message}}
+    end
+  end
+
+  @impl true
+  def handle_call(:close, from, state) do
+    send_command(state.port, %{"cmd" => "close"})
+    Process.send_after(self(), :close_timeout, close_timeout())
+    {:noreply, %{state | closing: from}}
+  end
+
+  @impl true
+  def handle_info({port, {:exit_status, status}}, %{port: port} = state) do
+    if status != 0, do: Logger.warning("#{state.info.id}: helper exited with status #{status}")
+    reply_closed(state)
+    {:stop, :normal, state}
+  end
+
+  def handle_info({port, {:data, _line}}, %{port: port} = state) do
+    # Events after "ready" ("closed") need no action: the exit status follows.
+    {:noreply, state}
+  end
+
+  def handle_info(:close_timeout, state) do
+    Logger.warning("#{state.info.id}: helper ignored close; killing it")
+    kill(state.port)
+    reply_closed(state)
+    {:stop, :normal, state}
+  end
+
+  def handle_info({:EXIT, _from, _reason}, state), do: {:noreply, state}
+
+  @impl true
+  def terminate(_reason, state), do: kill(state.port)
+
+  defp executable(helper) do
+    if File.regular?(helper),
+      do: :ok,
+      else: {:error, "display helper not found at #{helper}; build it with `mix compile`"}
+  end
+
+  defp open_port(helper, window, content) do
+    port =
+      Port.open({:spawn_executable, helper}, [
+        :binary,
+        :exit_status,
+        :use_stdio,
+        {:line, @max_line}
+      ])
+
+    send_command(port, %{"window" => window, "content" => content})
+    port
+  end
+
+  defp await_ready(port, timeout_ms) do
+    receive do
+      {^port, {:data, {:eol, line}}} ->
+        case JSON.decode(line) do
+          {:ok, %{"event" => "ready", "frame" => frame}} -> {:ok, frame}
+          {:ok, %{"event" => "error", "message" => message}} -> {:error, message, port}
+          _other -> await_ready(port, timeout_ms)
+        end
+
+      {^port, {:data, {:noeol, _partial}}} ->
+        await_ready(port, timeout_ms)
+
+      {^port, {:exit_status, status}} ->
+        {:error, "display helper exited with status #{status} before it was ready", port}
+    after
+      timeout_ms -> {:error, "display helper was not ready within #{timeout_ms} ms", port}
+    end
+  end
+
+  defp send_command(port, command) do
+    Port.command(port, JSON.encode!(command) <> "\n")
+  rescue
+    ArgumentError -> :closed
+  end
+
+  defp reply_closed(%{closing: nil}), do: :ok
+  defp reply_closed(%{closing: from}), do: GenServer.reply(from, :ok)
+
+  # Closing the port ends the helper's stdin; a helper that ignores that is
+  # killed by OS pid.
+  defp kill(port) do
+    case Port.info(port, :os_pid) do
+      {:os_pid, os_pid} ->
+        Port.close(port)
+        System.cmd("kill", ["-9", Integer.to_string(os_pid)], stderr_to_stdout: true)
+        :ok
+
+      nil ->
+        :ok
+    end
+  end
+
+  defp ready_timeout, do: Application.get_env(:claude_display, :ready_timeout_ms, 5_000)
+  defp close_timeout, do: Application.get_env(:claude_display, :close_timeout_ms, 2_000)
 end

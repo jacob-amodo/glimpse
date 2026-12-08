@@ -12,5 +12,14 @@ defmodule ClaudeDisplay.Displays do
 
   @doc "The module for `kind`, or an error naming the known kinds."
   @spec fetch(String.t()) :: {:ok, module()} | {:error, String.t()}
-  def fetch(_kind), do: raise("not implemented")
+  def fetch(kind) do
+    case Enum.find(all(), &(&1.kind() == kind)) do
+      nil ->
+        {:error,
+         "unknown display kind #{inspect(kind)} (known: #{Enum.map_join(all(), ", ", & &1.kind())})"}
+
+      module ->
+        {:ok, module}
+    end
+  end
 end
