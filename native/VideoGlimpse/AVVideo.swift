@@ -100,7 +100,7 @@ final class AVVideo: NSObject, @unchecked Sendable {
 
     /// Resolves a YouTube link with yt-dlp in the background, then plays it
     /// at most `maxHeight` pixels high. The window is already showing its
-    /// overlay; failures become a message.
+    /// overlay; failures become a message, saying when an upcoming live starts.
     func openYouTube(url: String, ytdlp: String, start: Int, maxHeight: Int) {
         Task.detached {
             do {
@@ -116,9 +116,27 @@ final class AVVideo: NSObject, @unchecked Sendable {
                 DispatchQueue.main.async { self.play(asset, start: start) }
             } catch {
                 Self.log("YouTube: \(error)")
-                self.stage.showMessage("Cannot play")
+                self.stage.showMessage(Self.upcomingMessage(ytdlp, url) ?? "Cannot play")
             }
         }
+    }
+
+    /// For a live stream that hasn't started: "Live starts at 17:00" (the
+    /// date too if not today), or "Live not started" without a time. Nil
+    /// for anything else.
+    private static func upcomingMessage(_ ytdlp: String, _ url: String) -> String? {
+        guard let (_, output, _) = try? run(ytdlp, ["--ignore-no-formats-error",
+                                                    "--print", "%(live_status)s %(release_timestamp)s", url]) else {
+            return nil
+        }
+        let fields = output.split(separator: "\n").last?.split(separator: " ") ?? []
+        guard fields.first == "is_upcoming" else { return nil }
+        guard fields.count > 1, let seconds = TimeInterval(fields[1]) else { return "Live not started" }
+
+        let start = Date(timeIntervalSince1970: seconds)
+        let formatter = DateFormatter()
+        formatter.dateFormat = Calendar.current.isDateInToday(start) ? "HH:mm" : "d MMM, HH:mm"
+        return "Live starts at \(formatter.string(from: start))"
     }
 
     /// `maxHeight` caps the variant chosen from an HLS playlist.
@@ -167,6 +185,19 @@ final class AVVideo: NSObject, @unchecked Sendable {
     /// Runs yt-dlp and returns the URLs it prints, one per line: for `-g`,
     /// one stream with video and audio, or a video and an audio stream.
     private static func ytdlp(_ ytdlp: String, _ arguments: [String]) throws -> [URL] {
+        let (status, output, errorText) = try run(ytdlp, arguments)
+        let urls = output
+            .split(separator: "\n")
+            .compactMap { URL(string: String($0)) }
+            .filter { $0.scheme == "https" || $0.scheme == "http" }
+        guard status == 0, !urls.isEmpty else {
+            throw GlimpseError("yt-dlp failed: \(errorText.trimmingCharacters(in: .whitespacesAndNewlines))")
+        }
+        return urls
+    }
+
+    /// Runs yt-dlp: exit status, standard output and standard error.
+    private static func run(_ ytdlp: String, _ arguments: [String]) throws -> (Int32, String, String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: ytdlp)
         process.arguments = ["--no-warnings", "--no-playlist"] + arguments
@@ -179,15 +210,7 @@ final class AVVideo: NSObject, @unchecked Sendable {
         let data = output.fileHandleForReading.readDataToEndOfFile()
         let errorText = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
         process.waitUntilExit()
-
-        let urls = (String(data: data, encoding: .utf8) ?? "")
-            .split(separator: "\n")
-            .compactMap { URL(string: String($0)) }
-            .filter { $0.scheme == "https" || $0.scheme == "http" }
-        guard process.terminationStatus == 0, !urls.isEmpty else {
-            throw GlimpseError("yt-dlp failed: \(errorText.trimmingCharacters(in: .whitespacesAndNewlines))")
-        }
-        return urls
+        return (process.terminationStatus, String(data: data, encoding: .utf8) ?? "", errorText)
     }
 
     /// One stream as is; a video and an audio stream joined in a composition.
