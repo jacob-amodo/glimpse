@@ -17,6 +17,7 @@ defmodule Glimpse.KindsTest do
              Glimpse.Kinds.Email,
              Glimpse.Test.FakeGlimpse,
              Glimpse.Kinds.Image,
+             Glimpse.Kinds.Map,
              Glimpse.Kinds.Transcript,
              Glimpse.Kinds.Video,
              Glimpse.Kinds.Web

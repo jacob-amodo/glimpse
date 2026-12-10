@@ -2,8 +2,8 @@
 
 Glimpses: native, borderless macOS windows Claude opens through a skill to
 show the user something. Claude opens, lists and closes them with the
-`glimpse` command; the user can drag a window to move it, and close it
-from its right-click menu.
+`glimpse` command; the user can drag a window to move it (or right-drag,
+anywhere), and close it from its right-click menu.
 
 Project code: PDEV. Design decisions: [docs/design-log.md](docs/design-log.md).
 
@@ -196,6 +196,30 @@ line was showing. Actions are the transcript's.
 glimpse open agent ~/.claude/projects/<project>/<session-id>.jsonl --title "This session"
 ```
 
+### Map glimpse
+
+A place on a 3D map (Apple Maps, through MapKit): dark and muted, tilted so
+buildings stand as simple blocks, with rounded corners and the place in the
+house title font at the bottom. Dragging pans the map, shift-dragging turns
+(sideways) and tilts (up and down) it; right-drag moves the window. Places are searched with MapKit, then OpenStreetMap's Nominatim when
+MapKit has no match by that name (it knows few buildings by name).
+
+```bash
+glimpse open map "Dearing House, Sheffield" --pitch 60 --heading 30 --distance 600
+glimpse open map "53.3745,-1.4778" --orbit
+glimpse act map-3 fly "Sheffield Station" --distance 900
+glimpse act map-3 route --from "Dearing House, Sheffield" --to "Sheffield Station" --by walk
+glimpse act map-3 route --path "53.3745,-1.4778; 53.378,-1.462"
+glimpse act map-3 pin "Peace Gardens, Sheffield" --label "Lunch"
+glimpse act map-3 highlight "Dearing House, Sheffield"
+glimpse act map-3 orbit --speed 8      # or --stop; also view --pitch/--heading/--distance, clear
+```
+
+Routes are drawn in blue and framed; directions come from MapKit (walk or
+drive). `highlight` draws the building at a place as a translucent blue
+block (outline and height from OpenStreetMap). MapKit does not let street
+names be hidden.
+
 ### Google Drive
 
 The video and image glimpses take Google Drive links. Videos stream at any
@@ -387,6 +411,7 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/transcript.ex` | Transcript text to utterances: timestamps, dashes, speakers |
 | `lib/glimpse/kinds/agent.ex` | Agent glimpse: reads and follows a session file; transcript actions |
 | `lib/glimpse/agent_log.ex` | Claude Code session lines to utterances: prompts, replies, tool calls |
+| `lib/glimpse/kinds/map.ex` | Map glimpse: place or coordinates, camera; fly, view, orbit, pin, route, highlight, clear |
 | `lib/glimpse/kinds/email.ex` | Email glimpse: reads the file; goto, find and unmark actions |
 | `lib/glimpse/email.ex` | Email text to subject, sender, date and paragraphs |
 | `lib/glimpse/text_nav.ex` | goto, find and unmark over a list of texts, shared by text glimpses |
@@ -413,6 +438,8 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `native/Shared/GlimpsePanel.swift` | Dark frosted, rounded panel for text glimpses |
 | `native/Shared/GlimpseStepText.swift` | Text read upwards: wrapping, line-step scrolling, fade, jumps and dots |
 | `native/TranscriptGlimpse/main.swift` | Transcript helper (also for agent sessions: starts at the end, appends) |
+| `native/MapGlimpse/MapStage.swift` | Map helper: MapKit map, camera, orbit, pins, routes, outlines |
+| `native/MapGlimpse/MapParts.swift` | Map helper: caption, pin view, OpenStreetMap search and building outlines |
 | `native/EmailGlimpse/EmailView.swift` | Email helper: fixed header above the step text |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |
