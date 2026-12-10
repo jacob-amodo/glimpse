@@ -11,16 +11,17 @@ defmodule Glimpse.Application do
       [
         {Registry, keys: :unique, name: Glimpse.WindowRegistry},
         {DynamicSupervisor, strategy: :one_for_one, name: Glimpse.WindowSupervisor},
-        {Task.Supervisor, name: Glimpse.ConnectionSupervisor}
+        {Task.Supervisor, name: Glimpse.ConnectionSupervisor},
+        Glimpse.Google.Token
       ] ++ server()
 
     Supervisor.start_link(children, strategy: :one_for_one, name: Glimpse.Supervisor)
   end
 
-  # The daemon listens unless configured not to (tests start their own server).
+  # The daemon listens unless configured not to (tests start their own servers).
   defp server do
     if Application.get_env(:glimpse, :start_server, true),
-      do: [{SocketServer, Paths.socket()}],
+      do: [{SocketServer, Paths.socket()}, {Glimpse.Google.DriveProxy, []}],
       else: []
   end
 end

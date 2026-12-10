@@ -6,6 +6,8 @@ set -eu
 
 repo=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
 script="$repo/_build/escript/glimpse"
+# The Google OAuth client for `glimpse drive login`.
+export GLIMPSE_ENV_FILE="${GLIMPSE_ENV_FILE:-$repo/.env}"
 erlang=$(awk '$1 == "erlang" { print $2 }' "$repo/.tool-versions")
 escript="${ASDF_DATA_DIR:-$HOME/.asdf}/installs/erlang/$erlang/bin/escript"
 

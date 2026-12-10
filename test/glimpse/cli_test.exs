@@ -2,6 +2,8 @@ defmodule Glimpse.CLITest do
   use ExUnit.Case
 
   alias Glimpse.{CLI, SocketServer, Windows}
+  alias Glimpse.Google.Token
+  alias Glimpse.Test.GoogleFake
 
   describe "parse/1" do
     test "open with positional args and window switches" do
@@ -125,6 +127,30 @@ defmodule Glimpse.CLITest do
     test "help needs no daemon and exits 0" do
       assert {0, text} = CLI.run([])
       assert text =~ "glimpse"
+    end
+  end
+
+  describe "drive" do
+    @describetag :tmp_dir
+
+    setup %{tmp_dir: dir}, do: GoogleFake.install(dir)
+
+    test "status when signed out and signed in" do
+      assert CLI.run(["drive", "status"]) == {0, ~s({"signed_in":false})}
+      GoogleFake.sign_in()
+      assert {0, json} = CLI.run(["drive", "status"])
+      assert JSON.decode!(json) == %{"signed_in" => true, "email" => "user@example.com"}
+    end
+
+    test "logout signs out" do
+      GoogleFake.sign_in()
+      assert CLI.run(["drive", "logout"]) == {0, ~s({"signed_in":false})}
+      refute Token.signed_in?()
+    end
+
+    test "other subcommands are errors" do
+      assert {1, json} = CLI.run(["drive", "upload"])
+      assert json =~ "login, status or logout"
     end
   end
 end

@@ -29,6 +29,30 @@ defmodule Glimpse.Paths do
   end
 
   @doc """
+  The `.env` file holding the Google OAuth client (`GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`). First of: `$GLIMPSE_ENV_FILE` (the CLI wrapper and
+  the LaunchAgent set it to the repo's `.env`), the `:env_file` application
+  env, `~/.glimpse/.env`.
+  """
+  @spec env_file() :: String.t()
+  def env_file do
+    System.get_env("GLIMPSE_ENV_FILE") ||
+      Application.get_env(:glimpse, :env_file) ||
+      Path.expand("~/.glimpse/.env")
+  end
+
+  @doc """
+  Folder for images downloaded from Google Drive: the `:drive_cache_dir`
+  application env, else `glimpse-drive` in the system temporary folder,
+  which macOS clears of old files.
+  """
+  @spec drive_cache_dir() :: String.t()
+  def drive_cache_dir do
+    Application.get_env(:glimpse, :drive_cache_dir) ||
+      Path.join(System.tmp_dir!(), "glimpse-drive")
+  end
+
+  @doc """
   Absolute path of the executable tool `name` (`"ffmpeg"` for RTSP video,
   `"yt-dlp"` for YouTube), or `nil`. A path set for it in the `:executables`
   application env (`%{"ffmpeg" => "/path"}`) is the only candidate; otherwise

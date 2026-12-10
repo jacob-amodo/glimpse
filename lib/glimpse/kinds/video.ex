@@ -6,6 +6,8 @@ defmodule Glimpse.Kinds.Video do
   Parameters:
 
     * `"source"` (required), one of:
+      * a Google Drive link (`drive.google.com/file/d/ID/...`), streamed
+        through `Glimpse.Google.DriveProxy` (needs `glimpse drive login`);
       * a YouTube link (`youtube.com/watch?v=`, `youtu.be/`, `/shorts/`,
         `/embed/`, `/live/`), optionally with `t=` or `start=` (needs yt-dlp);
       * an `rtsp://` or `rtsps://` stream (needs ffmpeg; no sound);
@@ -30,6 +32,7 @@ defmodule Glimpse.Kinds.Video do
 
   @behaviour Glimpse
 
+  alias Glimpse.Google.{Drive, DriveProxy}
   alias Glimpse.Paths
 
   @keys ~w(source audio volume loop max_height)
@@ -46,7 +49,7 @@ defmodule Glimpse.Kinds.Video do
   @impl true
   def description,
     do:
-      "Plays a video in a borderless window: a YouTube link, a local video file " <>
+      "Plays a video in a borderless window: a YouTube link, a Google Drive link, a local video file " <>
         "(MP4, MOV, M4V), an RTSP camera stream, or an http(s) video or HLS URL. " <>
         "Shows a blinking LOADING overlay until the first frame. Sound plays always, " <>
         "only on hover (default) or never (--audio), at half volume by default (--volume). " <>
@@ -55,7 +58,7 @@ defmodule Glimpse.Kinds.Video do
   @impl true
   def tags,
     do:
-      ~w(video movie clip film youtube stream streaming rtsp camera cctv webcam live) ++
+      ~w(video movie clip film youtube drive gdrive stream streaming rtsp camera cctv webcam live) ++
         ~w(footage recording playback mp4 mov m4v hls)
 
   @impl true
@@ -102,6 +105,7 @@ defmodule Glimpse.Kinds.Video do
     cond do
       uri.scheme == nil -> local_file(source)
       not has_host?(uri) -> bad_source(source)
+      match?({:ok, _id}, Drive.file_id(source)) -> drive(source)
       youtube?(uri) -> youtube(uri)
       uri.scheme in ["rtsp", "rtsps"] -> rtsp(source)
       uri.scheme in ["http", "https"] -> {:ok, %{"type" => "url", "url" => source}}
@@ -110,6 +114,15 @@ defmodule Glimpse.Kinds.Video do
   end
 
   defp has_host?(%URI{host: host}), do: host not in [nil, ""]
+
+  # The helper plays the proxy's local URL like any other http URL.
+  defp drive(source) do
+    with {:ok, id} <- Drive.file_id(source),
+         {:ok, _metadata} <- Drive.check_media(id, "video"),
+         {:ok, url} <- DriveProxy.url(id) do
+      {:ok, %{"type" => "url", "url" => url}}
+    end
+  end
 
   defp bad_source(source),
     do:
