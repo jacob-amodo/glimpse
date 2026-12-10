@@ -15,12 +15,12 @@
 // `{"event": "send", "text": "...", "items": [i, ...]}`, items from 0, text
 // as written (not upper case), items separated by a blank line.
 //
-// Typing: the last line is an input line with a cursor. Click it, type, and
-// Return sends the message to Claude as a `message` event:
-// `{"event": "message", "text": "...", "selection": "...", "items": [...]}`,
-// with the selected lines, if any, as context. Esc clears it and lets go of
-// the keyboard; up and down arrows scroll. With `echoPrefix` set, a sent
-// message is also added at the end ("You: ...").
+// Typing (with `input`, for agent sessions): the last line is an input line
+// with a cursor. Click it, type, and Return sends the message to Claude as a
+// `message` event: `{"event": "message", "text": "...", "selection": "...",
+// "items": [...]}`, with the selected lines, if any, as context. Esc clears
+// it and lets go of the keyboard; up and down arrows scroll. With
+// `echoPrefix` set, a sent message is also added at the end ("You: ...").
 //
 // Commands (Glimpse.TextNav), indexes from 0:
 // `{"cmd": "goto", "item": i, "marks": [...]}` makes item i's first line the
@@ -68,13 +68,15 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     private var blinkTimer: Timer?
     /// Prefix for adding sent messages to the text; nil adds nothing.
     var echoPrefix: String?
+    private let hasInput: Bool
 
     /// A phrase of ten average words, to size views about ten words wide.
     private static let tenWords = "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN"
     static let lineSpacing: CGFloat = 1.35
 
     init(items: [String], visibleLines: Int, size: CGFloat,
-         gapBetweenItems: Bool = false, start: Start = .firstLine) {
+         gapBetweenItems: Bool = false, start: Start = .firstLine, input: Bool = false) {
+        hasInput = input
         self.items = items
         self.visibleLines = max(visibleLines, 1)
         self.gapBetweenItems = gapBetweenItems
@@ -90,11 +92,12 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// About ten words wide; `visibleLines` lines tall, plus the input line.
+    /// About ten words wide; `visibleLines` lines tall, plus any input line.
     var naturalSize: NSSize {
         NSSize(
             width: Self.naturalWidth(size: currentFont.pointSize),
-            height: 2 * padding + 2 * currentLineHeight + CGFloat(visibleLines - 1) * earlierLineHeight
+            height: 2 * padding + currentLineHeight + inputFrame.height
+                + CGFloat(visibleLines - 1) * earlierLineHeight
         )
     }
 
@@ -120,7 +123,7 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         drawInput()
         guard !lines.isEmpty else { return }
 
-        // Bottom-up, above the input line: the current line, then earlier
+        // Bottom-up, above any input line: the current line, then earlier
         // ones until the top edge.
         var bottom = inputFrame.maxY
         draw(line: current, font: currentFont, color: .white, bottom: bottom, lineHeight: currentLineHeight)
@@ -246,12 +249,12 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     func takesMouse(at point: NSPoint) -> Bool {
-        inputFrame.insetBy(dx: -padding / 2, dy: 0).contains(point) || textLine(at: point) != nil
+        inInput(point) || textLine(at: point) != nil
     }
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        if inputFrame.insetBy(dx: -padding / 2, dy: 0).contains(point) {
+        if inInput(point) {
             focusInput()
             return
         }
@@ -315,10 +318,15 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
 
     // MARK: - Typing
 
-    override var acceptsFirstResponder: Bool { true }
+    override var acceptsFirstResponder: Bool { hasInput }
 
+    /// The input line; empty (no height) without `input`.
     private var inputFrame: NSRect {
-        NSRect(x: padding, y: padding, width: bounds.width - 2 * padding, height: currentLineHeight)
+        NSRect(x: padding, y: padding, width: bounds.width - 2 * padding, height: hasInput ? currentLineHeight : 0)
+    }
+
+    private func inInput(_ point: NSPoint) -> Bool {
+        hasInput && inputFrame.insetBy(dx: -padding / 2, dy: 0).contains(point)
     }
 
     private var typing: Bool { window?.isKeyWindow == true && window?.firstResponder === self }
@@ -396,6 +404,7 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     /// The typed text (its end, if it doesn't fit) and the cursor: white and
     /// blinking while typing, faint otherwise.
     private func drawInput() {
+        guard hasInput else { return }
         let frame = inputFrame
         let room = frame.width - padding / 2
         var shown = GlimpseFonts.titleText(input)

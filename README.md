@@ -42,11 +42,11 @@ what was sent in an inbox until Claude reads it with `glimpse inbox`;
 in the background and answer as soon as the user sends. Dragging where there
 is no text still moves the window.
 
-The last line of those windows is an **input line**: click it, type, and
-Return sends the message to Claude the same way, with any selected lines as
-context. Esc clears it; the up and down arrows scroll. In an agent window the
-message also shows at once as a `YOU:` line, and Claude's answer follows as
-the session is written.
+The last line of an **agent** window is an **input line**: click it, type,
+and Return sends the message to Claude the same way, with any selected lines
+as context. Esc clears it; the up and down arrows scroll. The message also
+shows at once as a `YOU:` line, and Claude's answer follows as the session
+is written.
 
 | Name    | Shows | Arguments |
 | ------- | ----- | --------- |

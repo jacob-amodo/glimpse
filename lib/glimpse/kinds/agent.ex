@@ -13,9 +13,9 @@ defmodule Glimpse.Kinds.Agent do
     * `"lines"`, `"size"`: as for `Glimpse.Kinds.Transcript`.
 
   It uses the transcript helper. Content: `"utterances"`, `"lines"`,
-  `"size"`, `"start" => "end"`, `"echo_messages" => true` (a message the
-  user types shows at once as a `You` line: the session itself only records
-  it as tool output), and `"path"` and `"offset"` (bytes read) for following. New utterances go to the helper as
+  `"size"`, `"start" => "end"`, `"input" => true` (an input line for
+  messages to Claude; a sent message shows at once as a `You` line, since
+  the session itself records it only as tool output), and `"path"` and `"offset"` (bytes read) for following. New utterances go to the helper as
   `{"cmd": "append", "utterances": [...]}`.
 
   ## Actions
@@ -88,7 +88,7 @@ defmodule Glimpse.Kinds.Agent do
        Map.merge(transcript, %{
          "utterances" => utterances,
          "start" => "end",
-         "echo_messages" => true,
+         "input" => true,
          "path" => path,
          "offset" => offset
        })}

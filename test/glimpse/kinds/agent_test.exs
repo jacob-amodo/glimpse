@@ -24,7 +24,7 @@ defmodule Glimpse.Kinds.AgentTest do
              "lines" => 10,
              "size" => 20.0,
              "start" => "end",
-             "echo_messages" => true,
+             "input" => true,
              "path" => path,
              "offset" => byte_size(prompt("hi"))
            }

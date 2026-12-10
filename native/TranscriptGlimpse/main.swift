@@ -2,7 +2,7 @@
 // Claude Code sessions (Glimpse.Kinds.Agent), which start at the end and
 // get new utterances as they are written.
 // Content: {"utterances": [{"speaker": "Ana" | null, "text": "..."}],
-//           "lines": 15, "size": 20.0, "start": "end", "echo_messages": true}
+//           "lines": 15, "size": 20.0, "start": "end", "input": true}
 //          (the last two optional; agent sessions set them).
 // Commands: GlimpseStepTextView's, and {"cmd": "append", "utterances": [...]}.
 
@@ -18,12 +18,7 @@ struct TranscriptContent: Decodable {
     let lines: Int
     let size: Double
     let start: String?
-    let echoMessages: Bool?
-
-    enum CodingKeys: String, CodingKey {
-        case utterances, lines, size, start
-        case echoMessages = "echo_messages"
-    }
+    let input: Bool?
 }
 
 func display(speaker: String?, text: String) -> String {
@@ -34,9 +29,10 @@ GlimpseHost.run(TranscriptContent.self) { content in
     let view = GlimpseStepTextView(
         items: content.utterances.map { display(speaker: $0.speaker, text: $0.text) },
         visibleLines: content.lines, size: CGFloat(content.size),
-        start: content.start == "end" ? .last : .firstLine
+        start: content.start == "end" ? .last : .firstLine,
+        input: content.input == true
     )
-    if content.echoMessages == true { view.echoPrefix = "You: " }
+    if content.input == true { view.echoPrefix = "You: " }
     let onCommand: ([String: Any]) -> Void = { command in
         if command["cmd"] as? String == "append", let new = command["utterances"] as? [[String: Any]] {
             view.append(new.compactMap { utterance in

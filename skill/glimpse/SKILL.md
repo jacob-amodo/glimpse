@@ -120,7 +120,7 @@ It prints a JSON list of entries: `type`, `text`, `window`, `kind`, `title`,
 
 - `"type": "selection"`: lines the user selected and sent; `text` is them,
   as written. Analyse them (what they say, what matters, what to do).
-- `"type": "message"`: the user typed `text` in the window's input line.
+- `"type": "message"`: the user typed `text` in an agent window's input line.
   Treat it like a message in the chat and answer it; `selection`, if
   present, is what they had selected, as context. In an agent window
   following your session, your reply shows there.
