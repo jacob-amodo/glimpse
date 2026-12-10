@@ -4,6 +4,23 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-10: Map glimpse on MapKit; right-drag moves windows
+
+> **User prompt**
+> Yes, you can use MapKit. Give it the same vibe we use for other glimpses.
+> (in the agent window) allow claude to create routes on it ... and to show buildings in the map ... you can use dearing house as an example
+> I like the map, it's great. Can we hide street names?
+> Allow me to move the map rather than the window. I can move the window by pressing the right click while dragging
+> make it highlight the building rather than the perimeter ... Also allow me to rotate the map ... maybe shift+drag?
+
+**Context:** A map glimpse with 3D building shapes that Claude can drive: fly, pin, route, outline buildings.
+**Options considered:**
+- MapKit (native helper): Apple's map and 3D buildings, no key, MapKit directions; little control over styling (street names cannot be hidden).
+- MapLibre in the web glimpse with OpenStreetMap tiles: full styling, but a style, tile source and JavaScript to maintain.
+**Decision:** MapKit, chosen by the user. Standard map, flat elevation (buildings as blocks), muted emphasis, no points of interest, dark appearance; rounded corners and a title-font caption. Place names: MapKit search, then OpenStreetMap's Nominatim when MapKit's best match has another name (it knew "Dearing House" only as Dearing Close, Lyndhurst). Highlighted buildings: outline and height from Nominatim's reverse search (Overpass servers timed out), drawn over the map as a translucent blue block projected from the camera, since MapKit cannot recolour its own buildings. Left-drag pans the map, shift-drag turns and tilts it; right-drag moves any glimpse window, a right-click without dragging still opens the menu.
+**Why:** The user's choice of MapKit; Nominatim fills its gaps for named buildings without a key. Right-drag frees left-drag for content that needs it.
+**Revisit if:** Street names must go, or a custom style is wanted: switch to MapLibre.
+
 ## 2026-12-10: Agent tool calls drawn quietly; earlier lines lighter
 
 > **User prompt** (typed in the agent window)

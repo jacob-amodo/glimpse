@@ -58,24 +58,43 @@ private struct Config<Content: Decodable>: Decodable {
 
 /// Borderless windows can't become key by default; allowing it lets the
 /// right-click menu and keyboard work. A left-drag moves the window unless it
-/// starts where a `GlimpseMouseTarget` takes the mouse. A right-click (or
-/// control-click) shows the window's menu, whatever view is under the mouse,
-/// so content views such as web views can't replace it.
+/// starts where a `GlimpseMouseTarget` takes the mouse; a right-drag always
+/// moves it. A right-click without dragging (or a control-click) shows the
+/// window's menu, whatever view is under the mouse, so content views such as
+/// web views can't replace it.
 private final class GlimpseWindow: NSWindow {
     var makeMenu: (() -> NSMenu)?
 
     override var canBecomeKey: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
-        let isContextClick = event.type == .rightMouseDown
-            || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
-        if isContextClick, let menu = makeMenu?(), let view = contentView {
+        if event.type == .rightMouseDown {
+            if !draggedWindow(from: event), let menu = makeMenu?(), let view = contentView {
+                NSMenu.popUpContextMenu(menu, with: event, for: view)
+            }
+        } else if event.type == .leftMouseDown, event.modifierFlags.contains(.control),
+                  let menu = makeMenu?(), let view = contentView {
             NSMenu.popUpContextMenu(menu, with: event, for: view)
         } else if event.type == .leftMouseDown, !targetTakesMouse(event) {
             performDrag(with: event)
         } else {
             super.sendEvent(event)
         }
+    }
+
+    /// Follows the mouse until the right button is released, moving the
+    /// window once it has moved a few points. True if it moved.
+    private func draggedWindow(from event: NSEvent) -> Bool {
+        let start = NSEvent.mouseLocation
+        let origin = frame.origin
+        var moved = false
+        while let next = nextEvent(matching: [.rightMouseDragged, .rightMouseUp]), next.type == .rightMouseDragged {
+            let now = NSEvent.mouseLocation
+            if !moved, hypot(now.x - start.x, now.y - start.y) < 4 { continue }
+            moved = true
+            setFrameOrigin(NSPoint(x: origin.x + now.x - start.x, y: origin.y + now.y - start.y))
+        }
+        return moved
     }
 
     private func targetTakesMouse(_ event: NSEvent) -> Bool {
