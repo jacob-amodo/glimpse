@@ -13,7 +13,7 @@ defmodule Glimpse.Window do
 
   require Logger
 
-  alias Glimpse.Paths
+  alias Glimpse.{Inbox, Paths}
 
   @max_line 1_048_576
 
@@ -123,10 +123,29 @@ defmodule Glimpse.Window do
     {:stop, :normal, state}
   end
 
-  def handle_info({port, {:data, _line}}, %{port: port} = state) do
-    # Events after "ready" ("closed") need no action: the exit status follows.
+  def handle_info({port, {:data, {:eol, line}}}, %{port: port} = state) do
+    # "closed" needs no action: the exit status follows. "send" carries text
+    # the user sent to Claude: `{"event": "send", "text": ..., "items": [i, ...]}`
+    # with items (e.g. paragraphs) from 0.
+    case JSON.decode(line) do
+      {:ok, %{"event" => "send", "text" => text} = event} when is_binary(text) ->
+        Inbox.post(%{
+          "window" => state.info.id,
+          "kind" => state.info.kind,
+          "title" => state.info.title,
+          "text" => text,
+          "items" => for(i <- Map.get(event, "items", []), is_integer(i), do: i + 1)
+        })
+
+      _other ->
+        :ok
+    end
+
     {:noreply, state}
   end
+
+  def handle_info({port, {:data, {:noeol, _partial}}}, %{port: port} = state),
+    do: {:noreply, state}
 
   def handle_info(:follow, state) do
     {:ok, content, commands} = state.glimpse.follow(state.content)

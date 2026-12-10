@@ -18,6 +18,20 @@ entries there if one is created, and link it from the README.
 **Why:** Reuses the transcript view and actions; following is available to any future glimpse. Decided by Claude.
 **Revisit if:** Subagents should appear inside the main session's window, tool output should show, or sessions get too large to read in one go at open (this session: 42 MB opened in about 0.4 s).
 
+## 2026-12-10: Text the user sends to Claude waits in a daemon inbox
+
+> **User prompt**
+> One more capability: analysis. From these emails, I can select something to send back to claude.
+
+**Context:** The user selects text in a glimpse and wants Claude to get it. Glimpses run in their own processes; Claude only acts when a turn runs.
+**Options considered:**
+- Copy to the clipboard and let the user paste: no daemon work, but the user does the sending.
+- A Claude Code hook that adds pending selections to the next prompt: needs the user's settings changed, and Claude only sees it when the user types.
+- A daemon inbox, read by `glimpse inbox --wait` running in the background: Claude is woken the moment the user sends.
+**Decision:** The inbox. Helpers send a `send` event; `Window` posts it to `Glimpse.Inbox` with the window's id, kind and title. Reading is at least once: `pending` then `ack`, so a waiting CLI killed mid-wait loses nothing. Selection is by whole lines (drag; double-click for an item), drawn in the shared `GlimpseStepTextView`, so transcripts get it too; sending is in the right-click menu. A drag on text selects; elsewhere it still moves the window (`GlimpseMouseTarget`).
+**Why:** Matches "send back to Claude" without extra steps for the user. Decided by Claude.
+**Revisit if:** Word-level selection is wanted, or several Claude sessions wait at once (each gets every entry).
+
 ## 2026-12-10: The email glimpse reuses the transcript's view and actions
 
 > **User prompt**

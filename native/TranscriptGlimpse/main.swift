@@ -40,6 +40,6 @@ GlimpseHost.run(TranscriptContent.self) { content in
     }
     return GlimpseContent(
         view: GlimpsePanel.frosted(view), naturalSize: view.naturalSize,
-        transparent: true, onCommand: onCommand
+        transparent: true, onCommand: onCommand, menuItems: view.menuItems
     )
 }

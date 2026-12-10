@@ -106,6 +106,23 @@ Date: <date as given, e.g. 2026-12-10T12:11:24Z>
 Actions are as for transcripts, over paragraphs: `goto --paragraph N |
 --fraction F`, `find TEXT [--match K]`, `unmark`.
 
+## Text the user sends you
+
+In a transcript or email window the user can select lines and choose Send
+to Claude. Whenever such a window is open, keep a background wait running:
+
+```bash
+glimpse inbox --wait     # run in the background; exits when something arrives
+```
+
+It prints a JSON list of entries: `text` (what they selected, as written),
+`window`, `kind`, `title`, `items` (paragraph or utterance numbers, from 1)
+and `sent_at`. When it returns, do what the user asked about that text (if
+they asked nothing, analyse it: what it says, what matters, what to do),
+then start the wait again. Stop waiting when you close the windows. Without
+`--wait`, `glimpse inbox` returns what is pending at once; read entries are
+not returned again.
+
 ## Google Drive images and videos
 
 Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:

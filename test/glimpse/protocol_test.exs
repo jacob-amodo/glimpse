@@ -56,4 +56,34 @@ defmodule Glimpse.ProtocolTest do
 
     assert %{"ok" => false, "error" => "act: missing" <> _} = call(%{"op" => "act", "id" => id})
   end
+
+  test "inbox: what a window sent, kept until acknowledged" do
+    Glimpse.Inbox.ack(Enum.map(Glimpse.Inbox.pending(0), & &1["id"]))
+
+    assert %{"ok" => true, "result" => %{"id" => id}} =
+             call(%{
+               "op" => "open",
+               "kind" => "fake",
+               "params" => %{"mode" => "send", "title" => "Mail"}
+             })
+
+    assert %{"ok" => true, "result" => [entry]} = call(%{"op" => "inbox", "wait_ms" => 2_000})
+
+    assert %{
+             "window" => ^id,
+             "kind" => "fake",
+             "title" => "Mail",
+             "text" => "Selected lines",
+             "items" => [1, 3]
+           } = entry
+
+    assert call(%{"op" => "inbox_ack", "ids" => [entry["id"]]}) == %{
+             "ok" => true,
+             "result" => %{"acked" => 1}
+           }
+
+    assert call(%{"op" => "inbox"}) == %{"ok" => true, "result" => []}
+    assert %{"ok" => false} = call(%{"op" => "inbox", "wait_ms" => -1})
+    assert %{"ok" => false} = call(%{"op" => "inbox_ack", "ids" => ["x"]})
+  end
 end

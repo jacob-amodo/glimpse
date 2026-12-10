@@ -29,6 +29,6 @@ GlimpseHost.run(EmailContent.self) { content in
     let view = EmailView(header: header, body: body)
     return GlimpseContent(
         view: GlimpsePanel.frosted(view), naturalSize: view.naturalSize,
-        transparent: true, onCommand: body.handle
+        transparent: true, onCommand: body.handle, menuItems: body.menuItems
     )
 }

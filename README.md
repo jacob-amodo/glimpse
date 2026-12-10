@@ -34,6 +34,14 @@ Some glimpses take **actions** on an open window, such as jumping to part of
 a transcript: `glimpse act ID ACTION [ARGS]`. `glimpse kinds` lists each
 glimpse's actions with its usage.
 
+The user can **send text to Claude** from the text glimpses (transcript,
+email): drag across lines to select them (double-click selects a whole
+paragraph or utterance), then right-click → Send to Claude. The daemon keeps
+what was sent in an inbox until Claude reads it with `glimpse inbox`;
+`glimpse inbox --wait` blocks until something arrives, so Claude can run it
+in the background and answer as soon as the user sends. Dragging where there
+is no text still moves the window.
+
 | Name    | Shows | Arguments |
 | ------- | ----- | --------- |
 | `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
@@ -329,6 +337,8 @@ flowchart LR
         Windows -->|start_child| Sup["WindowSupervisor"]
         Sup --> W1["Window<br/>(one per window)"]
         Registry["WindowRegistry<br/>id → info"] -.- W1
+        W1 -->|"send event"| Inbox["Inbox<br/>sent text, until read"]
+        Server -->|"inbox, inbox_ack"| Inbox
         Proxy["DriveProxy<br/>127.0.0.1 + secret"] --> Token["Google.Token<br/>access tokens"]
     end
 
@@ -341,7 +351,7 @@ flowchart LR
 
     W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-glimpse, web-glimpse, video-glimpse<br/>(Swift: GlimpseHost + ImageGlimpse / WebGlimpse / VideoGlimpse)"]
     Helper -->|"Drive videos"| Proxy
-    User((User)) -->|right-click Close, drag| Helper
+    User((User)) -->|"right-click Close, drag,<br/>select + Send to Claude"| Helper
 ```
 
 Lifecycle: `open` validates the parameters in Elixir, starts a `Window`
@@ -355,6 +365,7 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | ---- | ------- |
 | `lib/glimpse/cli.ex` | `glimpse` command: parses arguments, prints JSON |
 | `lib/glimpse/client.ex` | Sends one request to the daemon |
+| `lib/glimpse/inbox.ex` | Text the user sent to Claude from windows, kept until read |
 | `lib/glimpse/socket_server.ex` | Daemon side of the Unix socket |
 | `lib/glimpse/protocol.ex` | Request/response format and dispatch |
 | `lib/glimpse/windows.ex` | Window manager API: open, list, act, close |

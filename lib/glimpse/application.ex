@@ -10,6 +10,7 @@ defmodule Glimpse.Application do
     children =
       [
         {Registry, keys: :unique, name: Glimpse.WindowRegistry},
+        Glimpse.Inbox,
         {DynamicSupervisor, strategy: :one_for_one, name: Glimpse.WindowSupervisor},
         {Task.Supervisor, name: Glimpse.ConnectionSupervisor},
         Glimpse.Google.Token
