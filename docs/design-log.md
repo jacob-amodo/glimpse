@@ -4,6 +4,20 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-10: The transcript glimpse reads a text file and scrolls by whole lines
+
+> **User prompt**
+> Instead, let's build one for a past transcript. Width of around 10 words, height of around 10-20 lines, slightly translucent, scrolling does not scroll like regular scroll, rather in fixed steps that are equal to the line height so it looks like the text itself is scrolling. The last line is white text, larger. The previous lines are gray/dark grey, slighly smaller.
+
+**Context:** The user wants Notion meeting transcripts shown teleprompter-style. Live reading was checked first and is unproven: Notion's API doesn't say whether transcripts can be read while recording, so this is for past meetings.
+**Options considered:**
+- Fetch from Notion in the daemon: needs a Notion integration token; transcripts come only through the connector today.
+- Reuse the web glimpse with HTML and CSS: smooth scrolling and font fallback fight the line-step look.
+- A text-file glimpse with its own helper: Claude fetches through the connector and saves a file; any transcript source works.
+**Decision:** `transcript PATH`, parsed in Elixir (`Glimpse.Transcript`), drawn by a custom view: lines wrapped in the larger font so any line fits when it becomes current; the bottom line current, earlier lines fading to dark grey; trackpad travel turned into whole-line steps. Dark blur behind the text (an `NSVisualEffectView` with a tint) for "slightly translucent": a plain translucent fill let the desktop's text compete. Opens at the first utterance. Actions: `goto` (utterance or fraction), `find` (marks all matches), `unmark`; a jump makes the utterance's first line current and marks it with a dot in the left margin.
+**Why:** Keeps the helper simple and testable, and the look the user described. Decided by Claude; the user approved the look.
+**Revisit if:** Notion's API serves transcripts during recording (then a live mode), or keyboard scrolling is wanted (windows don't take focus on click today).
+
 ## 2026-12-10: Claude acts on open windows through glimpse actions, checked in the daemon
 
 > **User prompt**
