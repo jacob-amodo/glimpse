@@ -81,4 +81,12 @@ defmodule Glimpse.CatalogTest do
     assert msg =~ "find"
     assert {:error, _} = Catalog.find("  -- ")
   end
+
+  test "entries list each glimpse's actions" do
+    entries = Map.new(Catalog.entries(), &{&1.name, &1})
+
+    assert entries["fake"].actions == ["glimpse act ID echo WORD [--times TIMES]"]
+
+    assert entries["image"].actions == []
+  end
 end

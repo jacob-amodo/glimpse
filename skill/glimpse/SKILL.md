@@ -28,10 +28,15 @@ Both work without the daemon.
 glimpse open NAME ARGS... [--x X --y Y --width W --height H --on-top --title TEXT]
 glimpse open image /abs/or/relative/path.png       # e.g.
 glimpse list            # open windows: id, kind, title, frame, opened_at
+glimpse act ID ACTION [ARGS...]   # act on an open window; actions are listed by `kinds`
 glimpse close ID
 glimpse close --all
 glimpse ping            # is the daemon running?
 ```
+
+Use `act` when the user asks you to change what an open window shows (for
+example "jump halfway"), instead of reopening it. It prints the action's
+result.
 
 `open` returns the window, for example
 `{"id":"image-7","kind":"image","title":"Plot","frame":{"x":100,"y":80,"width":640,"height":480},"opened_at":"..."}`.

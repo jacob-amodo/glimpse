@@ -14,7 +14,8 @@ defmodule Glimpse.Catalog do
           tags: [String.t()],
           args: [String.t()],
           options: [String.t()],
-          usage: String.t()
+          usage: String.t(),
+          actions: [String.t()]
         }
 
   # Points per query word, by the best field it matches.
@@ -70,8 +71,25 @@ defmodule Glimpse.Catalog do
       tags: glimpse.tags(),
       args: args,
       options: options,
-      usage: usage
+      usage: usage,
+      actions: Enum.map(actions(glimpse), &action_usage/1)
     }
+  end
+
+  @doc "The actions of `glimpse` (`c:Glimpse.actions/0`), or none."
+  @spec actions(module()) :: [Glimpse.action_spec()]
+  def actions(glimpse) do
+    Code.ensure_loaded(glimpse)
+    if function_exported?(glimpse, :actions, 0), do: glimpse.actions(), else: []
+  end
+
+  defp action_usage({name, args, switches}) do
+    Enum.join(
+      ["glimpse act ID", name] ++
+        Enum.map(args, fn {arg, _type} -> String.upcase(arg) end) ++
+        Enum.map(switches, &"[#{switch_usage(&1)}]"),
+      " "
+    )
   end
 
   defp switch(key), do: "--" <> String.replace(Atom.to_string(key), "_", "-")

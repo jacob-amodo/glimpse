@@ -75,4 +75,27 @@ defmodule Glimpse.WindowsTest do
     assert Windows.close(info.id) == :ok
     assert_receive {:DOWN, ^ref, :process, ^pid, _}, 1_000
   end
+
+  @tag :tmp_dir
+  test "act returns the glimpse's result and sends its command to the helper", %{tmp_dir: dir} do
+    log = Path.join(dir, "commands")
+    System.put_env("FAKE_GLIMPSE_LOG", log)
+    on_exit(fn -> System.delete_env("FAKE_GLIMPSE_LOG") end)
+
+    {:ok, %{id: id}} = Windows.open("fake", %{"mode" => "ok"})
+
+    assert Windows.act(id, "echo", %{"word" => "hi"}) ==
+             {:ok, %{"echoed" => "hi", "times" => 1, "mode" => "ok"}}
+
+    # The helper writes the command asynchronously.
+    Enum.find_value(1..50, fn _try -> File.exists?(log) || (Process.sleep(20) && nil) end)
+    assert File.read!(log) == ~s({"cmd":"echo","word":"hi"}\n)
+  end
+
+  test "act errors: unknown window, unknown action" do
+    assert {:error, msg} = Windows.act("fake-999999", "echo", %{})
+    assert msg =~ "no open window"
+    {:ok, %{id: id}} = Windows.open("fake", %{"mode" => "ok"})
+    assert {:error, "fake: no action play"} = Windows.act(id, "play", %{})
+  end
 end

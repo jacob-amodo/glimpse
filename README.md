@@ -30,6 +30,10 @@ glimpse kinds             # every glimpse: name, description, tags, usage
 
 Both answer from the CLI itself, without the daemon.
 
+Some glimpses take **actions** on an open window, such as jumping to part of
+a transcript: `glimpse act ID ACTION [ARGS]`. `glimpse kinds` lists each
+glimpse's actions with its usage.
+
 | Name    | Shows | Arguments |
 | ------- | ----- | --------- |
 | `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
@@ -279,8 +283,8 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/client.ex` | Sends one request to the daemon |
 | `lib/glimpse/socket_server.ex` | Daemon side of the Unix socket |
 | `lib/glimpse/protocol.ex` | Request/response format and dispatch |
-| `lib/glimpse/windows.ex` | Window manager API: open, list, close |
-| `lib/glimpse/window.ex` | One window: owns the helper's port |
+| `lib/glimpse/windows.ex` | Window manager API: open, list, act, close |
+| `lib/glimpse/window.ex` | One window: owns the helper's port, runs its glimpse's actions |
 | `lib/glimpse/window_options.ex` | Options every glimpse shares: position, size, on top, title |
 | `lib/glimpse.ex` | Behaviour each glimpse implements; helper protocol |
 | `lib/glimpse/kinds.ex` | Registry: finds every `Glimpse` module, checks its metadata |
@@ -323,10 +327,14 @@ The image glimpse is the template. For a new glimpse, say `text`:
    for), plus `helper/0`, `cli_args/0`, `cli_switches/0` and `validate/1`.
    Nothing to register: `Glimpse.Kinds` finds it, and its tests check the
    metadata. Write its tests first, like `test/glimpse/kinds/image_test.exs`.
+   For actions on an open window, also `actions/0` and `act/3`: `act/3`
+   checks an action against the window's content in the daemon and returns
+   the helper command and the result.
 2. **Swift:** `native/TextGlimpse/main.swift` that calls
    `GlimpseHost.run(TextContent.self) { content in ... }` and returns the view
    and its natural size. The host provides the window, drag, right-click Close
-   and the protocol.
+   and the protocol. A glimpse with actions also sets `onCommand` to receive
+   their commands.
 3. **Build:** add `{"text-glimpse", "native/TextGlimpse"}` to `:swift_helpers`
    in `mix.exs`.
 4. **Docs:** a row in the table above. The skill needs no change: Claude
