@@ -4,6 +4,21 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-10: Agent tool calls drawn quietly; earlier lines lighter
+
+> **User prompt** (typed in the agent window)
+> Also in the agent glimpse, the bash lines are slightly polluting. Can we make them less so?
+> Make the grey text more readable, whiter, slightly bigger
+
+**Context:** In an agent window, tool calls (`BASH: ...`) outnumber the conversation and drown it; earlier lines were hard to read.
+**Options considered:**
+- Drop tool calls: cleanest, but the user loses what Claude is doing.
+- Collapse runs of tool calls into one line: compact, but a followed session would keep rewriting its last line.
+- Mark them and draw them small and dim: keeps them, out of the way.
+**Decision:** `Glimpse.AgentLog` marks tool utterances `"tool": true` and drops bookkeeping calls (task lists, tool loading, task stops); the step-text view draws such "quiet" items at 62 % size and 55 % brightness. Earlier lines go from 80 % size and 0.58-0.22 white to 88 % and 0.82-0.48, in every step-text glimpse.
+**Why:** The conversation reads first; tool calls stay visible. Decided by Claude, from the user's requests.
+**Revisit if:** Tool lines still crowd the window: then collapse runs of them.
+
 ## 2026-12-10: Agent glimpses get an input line; typed messages go through the inbox
 
 > **User prompt**

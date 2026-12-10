@@ -2,8 +2,9 @@
 //
 // Items (utterances, paragraphs) are word-wrapped to the view's width, in
 // the house title font, upper case. The bottom line is the current one:
-// white, at `size`. Above it are the earlier lines, at 80 % of `size`, grey,
-// darker the older they are. Scrolling (wheel or trackpad) moves the current
+// white, at `size`. Above it are the earlier lines, at 88 % of `size`, light
+// grey, darker the older they are. Quiet items (an agent's tool calls) are
+// smaller and dimmer. Scrolling (wheel or trackpad) moves the current
 // line by whole lines: a trackpad swipe one line per line height of travel,
 // a mouse wheel one line per notch. With `gapBetweenItems`, a blank line
 // separates items and is stepped over, never current. It draws no
@@ -42,6 +43,10 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     private var start: Start?
     private let currentFont: NSFont
     private let earlierFont: NSFont
+    private let quietFont: NSFont
+    private let quietLineHeight: CGFloat
+    /// Items drawn small and dim.
+    private var quiet: Set<Int>
     private let currentLineHeight: CGFloat
     private let earlierLineHeight: CGFloat
 
@@ -73,17 +78,21 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     static let lineSpacing: CGFloat = 1.35
 
     init(items: [String], visibleLines: Int, size: CGFloat,
-         gapBetweenItems: Bool = false, start: Start = .firstLine, input: Bool = false) {
+         gapBetweenItems: Bool = false, start: Start = .firstLine, input: Bool = false,
+         quiet: Set<Int> = []) {
         hasInput = input
+        self.quiet = quiet
         self.items = items
         self.visibleLines = max(visibleLines, 1)
         self.gapBetweenItems = gapBetweenItems
         self.start = start
         currentFont = GlimpseFonts.title(size: size)
-        earlierFont = GlimpseFonts.title(size: (size * 0.8).rounded())
+        earlierFont = GlimpseFonts.title(size: (size * 0.88).rounded())
+        quietFont = GlimpseFonts.title(size: (size * 0.62).rounded())
         padding = Self.padding(size: size)
         currentLineHeight = (Self.height(of: currentFont) * Self.lineSpacing).rounded()
         earlierLineHeight = (Self.height(of: earlierFont) * Self.lineSpacing).rounded()
+        quietLineHeight = (Self.height(of: quietFont) * Self.lineSpacing).rounded()
         super.init(frame: .zero)
     }
 
@@ -123,13 +132,17 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         // Bottom-up, above any input line: the current line, then earlier
         // ones until the top edge.
         var bottom = inputFrame.maxY
-        draw(line: current, font: currentFont, color: .white, bottom: bottom, lineHeight: currentLineHeight)
-        bottom += currentLineHeight
-        var age = 1
-        while current - age >= 0, bottom + earlierLineHeight <= bounds.height - padding / 2 {
-            draw(line: current - age, font: earlierFont, color: earlierColor(age: age),
-                 bottom: bottom, lineHeight: earlierLineHeight)
-            bottom += earlierLineHeight
+        var age = 0
+        while current - age >= 0 {
+            let line = current - age
+            let isQuiet = quiet.contains(lineItem[line])
+            let font = isQuiet ? quietFont : age == 0 ? currentFont : earlierFont
+            let height = isQuiet ? quietLineHeight : age == 0 ? currentLineHeight : earlierLineHeight
+            guard age == 0 || bottom + height <= bounds.height - padding / 2 else { break }
+            let white = age == 0 ? 1 : earlierWhite(age: age)
+            draw(line: line, font: font, color: NSColor(white: isQuiet ? white * 0.55 : white, alpha: 1),
+                 bottom: bottom, lineHeight: height)
+            bottom += height
             age += 1
         }
     }
@@ -162,11 +175,11 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         return item >= 0 && marks.contains(item) && (index == 0 || lineItem[index - 1] != item)
     }
 
-    /// Light grey just above the current line, dark grey at the top.
-    private func earlierColor(age: Int) -> NSColor {
+    /// Near white just above the current line, mid grey at the top.
+    private func earlierWhite(age: Int) -> CGFloat {
         let oldest = CGFloat(max(visibleLines - 1, 1))
         let fraction = min(CGFloat(age - 1) / max(oldest - 1, 1), 1)
-        return NSColor(white: 0.58 - 0.36 * fraction, alpha: 1)
+        return 0.82 - 0.34 * fraction
     }
 
     // MARK: - Wrapping
@@ -199,18 +212,20 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
                 lines.append("")
                 lineItem.append(-1)
             }
-            let wrapped = wrap(items[index], width: width)
+            let wrapped = wrap(items[index], width: width, font: quiet.contains(index) ? quietFont : currentFont)
             lines += wrapped
             lineItem += Array(repeating: index, count: wrapped.count)
         }
     }
 
-    /// Adds items at the end. If the newest line was current, the new
-    /// newest line becomes current, so a followed transcript moves along.
-    func append(_ newItems: [String]) {
+    /// Adds items at the end; `quietOnes` are indexes into `newItems`. If the
+    /// newest line was current, the new newest line becomes current, so a
+    /// followed transcript moves along.
+    func append(_ newItems: [String], quiet quietOnes: Set<Int> = []) {
         guard !newItems.isEmpty else { return }
         let first = items.count
         items += newItems
+        quiet.formUnion(quietOnes.map { first + $0 })
         guard wrappedWidth > 0 else { return }  // wrapped when first drawn
         let wasAtEnd = lines.isEmpty || current >= textLine(from: lines.count - 1, step: -1)
         wrapItems(from: first, width: wrappedWidth)
@@ -218,15 +233,15 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         needsDisplay = true
     }
 
-    /// Greedy word wrap, measured in the current line's (larger) font so a
-    /// line fits whichever size it is drawn at. A word wider than the line
-    /// gets a line of its own.
-    private func wrap(_ text: String, width: CGFloat) -> [String] {
+    /// Greedy word wrap, measured in `font` (the current line's, the larger,
+    /// for normal items) so a line fits whichever size it is drawn at. A word
+    /// wider than the line gets a line of its own.
+    private func wrap(_ text: String, width: CGFloat, font: NSFont) -> [String] {
         var result: [String] = []
         var line = ""
         for word in text.split(separator: " ", omittingEmptySubsequences: true) {
             let candidate = line.isEmpty ? String(word) : line + " " + word
-            if line.isEmpty || measure(candidate) <= width {
+            if line.isEmpty || measure(candidate, font: font) <= width {
                 line = candidate
             } else {
                 result.append(line)
@@ -237,8 +252,8 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         return result
     }
 
-    private func measure(_ text: String) -> CGFloat {
-        (GlimpseFonts.titleText(text) as NSString).size(withAttributes: [.font: currentFont]).width
+    private func measure(_ text: String, font: NSFont? = nil) -> CGFloat {
+        (GlimpseFonts.titleText(text) as NSString).size(withAttributes: [.font: font ?? currentFont]).width
     }
 
     // MARK: - Selecting and sending

@@ -1,9 +1,10 @@
 // transcript-glimpse: a transcript, read like a teleprompter. Also shows
 // Claude Code sessions (Glimpse.Kinds.Agent), which start at the end and
 // get new utterances as they are written.
-// Content: {"utterances": [{"speaker": "Ana" | null, "text": "..."}],
+// Content: {"utterances": [{"speaker": "Ana" | null, "text": "...", "tool": true}],
 //           "lines": 15, "size": 20.0, "start": "end", "input": true}
-//          (the last two optional; agent sessions set them).
+//          ("tool", "start" and "input" optional; agent sessions set them;
+//          tool utterances are drawn small and dim).
 // Commands: GlimpseStepTextView's, and {"cmd": "append", "utterances": [...]}.
 
 import AppKit
@@ -11,6 +12,7 @@ import AppKit
 struct Utterance: Decodable {
     let speaker: String?
     let text: String
+    let tool: Bool?
 }
 
 struct TranscriptContent: Decodable {
@@ -30,14 +32,17 @@ GlimpseHost.run(TranscriptContent.self) { content in
         items: content.utterances.map { display(speaker: $0.speaker, text: $0.text) },
         visibleLines: content.lines, size: CGFloat(content.size),
         start: content.start == "end" ? .last : .firstLine,
-        input: content.input == true
+        input: content.input == true,
+        quiet: Set(content.utterances.indices.filter { content.utterances[$0].tool == true })
     )
     if content.input == true { view.echoPrefix = "You: " }
     let onCommand: ([String: Any]) -> Void = { command in
         if command["cmd"] as? String == "append", let new = command["utterances"] as? [[String: Any]] {
-            view.append(new.compactMap { utterance in
-                (utterance["text"] as? String).map { display(speaker: utterance["speaker"] as? String, text: $0) }
-            })
+            let valid = new.filter { $0["text"] is String }
+            view.append(
+                valid.map { display(speaker: $0["speaker"] as? String, text: $0["text"] as! String) },
+                quiet: Set(valid.indices.filter { valid[$0]["tool"] as? Bool == true })
+            )
         } else {
             view.handle(command)
         }
