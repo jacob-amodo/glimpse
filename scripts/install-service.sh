@@ -31,6 +31,8 @@ cat > "$plist" <<PLIST
   <key>Label</key><string>$label</string>
   <key>ProgramArguments</key>
   <array><string>$release</string><string>start</string></array>
+  <key>EnvironmentVariables</key>
+  <dict><key>GLIMPSE_ENV_FILE</key><string>$repo/.env</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ProcessType</key><string>Interactive</string>

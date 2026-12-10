@@ -4,10 +4,13 @@ defmodule Glimpse.Kinds.Image do
   window while keeping its aspect ratio.
 
   Parameters: `"path"` (required), an absolute path to an existing PNG, JPEG,
-  GIF, TIFF, BMP, HEIC or WebP file.
+  GIF, TIFF, BMP, HEIC or WebP file, or a Google Drive link to one, which is
+  downloaded first (needs `glimpse drive login`).
   """
 
   @behaviour Glimpse
+
+  alias Glimpse.Google.Drive
 
   @extensions ~w(.png .jpg .jpeg .gif .tif .tiff .bmp .heic .webp)
 
@@ -19,19 +22,19 @@ defmodule Glimpse.Kinds.Image do
     do:
       "Shows one image file in a borderless window, scaled to fit while keeping " <>
         "its aspect ratio. Use for photos, screenshots, plots, charts, renders and " <>
-        "diagrams saved as PNG, JPEG, GIF, TIFF, BMP, HEIC or WebP."
+        "diagrams saved as PNG, JPEG, GIF, TIFF, BMP, HEIC or WebP, or in Google Drive."
 
   @impl true
   def tags,
     do:
-      ~w(image picture photo screenshot plot chart graph render diagram figure) ++
+      ~w(image picture photo screenshot plot chart graph render diagram figure drive gdrive) ++
         ~w(png jpeg jpg gif tiff bmp heic webp)
 
   @impl true
   def helper, do: "image-glimpse"
 
   @impl true
-  def cli_args, do: [{"path", :path}]
+  def cli_args, do: [{"path", :url}]
 
   @impl true
   def cli_switches, do: []
@@ -39,6 +42,7 @@ defmodule Glimpse.Kinds.Image do
   @impl true
   def validate(%{"path" => path} = params) when is_binary(path) do
     with :ok <- no_extra_keys(params),
+         {:ok, path} <- local(path),
          :ok <- absolute(path),
          :ok <- supported(path),
          :ok <- regular_file(path) do
@@ -53,6 +57,13 @@ defmodule Glimpse.Kinds.Image do
     case Map.keys(params) -- ["path"] do
       [] -> :ok
       extra -> {:error, "image: unknown parameters #{Enum.map_join(extra, ", ", &inspect/1)}"}
+    end
+  end
+
+  defp local(path) do
+    case Drive.file_id(path) do
+      {:ok, id} -> Drive.download_image(id)
+      :error -> {:ok, path}
     end
   end
 

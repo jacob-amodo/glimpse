@@ -1,2 +1,3 @@
-# GUI tests open real windows; run them with `mix test --only gui`.
-ExUnit.start(exclude: [:gui])
+# GUI tests open real windows (`mix test --only gui`); keychain tests use the
+# login Keychain (`mix test --only keychain`).
+ExUnit.start(exclude: [:gui, :keychain])

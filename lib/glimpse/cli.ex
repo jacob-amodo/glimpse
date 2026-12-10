@@ -11,12 +11,15 @@ defmodule Glimpse.CLI do
       glimpse kinds
       glimpse find WORDS...
       glimpse ping
+      glimpse drive login | status | logout
 
-  `kinds` and `find` read `Glimpse.Catalog` and need no daemon.
+  `kinds` and `find` read `Glimpse.Catalog` and need no daemon; nor does
+  `drive`, which signs in to Google Drive (`Glimpse.Google.Login`).
   Exit status 0 on success, 1 on error (with `{"error": "..."}` on stdout).
   """
 
-  alias Glimpse.{Catalog, Client, Kinds, Paths}
+  alias Glimpse.{Catalog, Client, Http, Kinds, Paths}
+  alias Glimpse.Google.{Drive, Login, Token}
 
   @window_switches [
     x: :float,
@@ -37,6 +40,8 @@ defmodule Glimpse.CLI do
 
   @doc "Runs a command against the daemon; returns `{exit_status, output}`."
   @spec run([String.t()]) :: {0 | 1, String.t()}
+  def run(["drive" | args]), do: drive(args)
+
   def run(argv) do
     with {:request, request} <- parse(argv),
          {:ok, result} <- Client.request(request, Paths.socket()) do
@@ -82,6 +87,37 @@ defmodule Glimpse.CLI do
 
   def parse([command | _rest]),
     do: {:error, "unknown command #{inspect(command)}; see `glimpse help`"}
+
+  # Google Drive sign-in runs here, not in the daemon: it needs the browser
+  # and stores the refresh token where the daemon reads it.
+  defp drive(args) do
+    :ok = Http.start()
+
+    result =
+      case args do
+        ["login"] -> with {:ok, %{email: email}} <- Login.run(), do: {:ok, signed_in(email)}
+        ["status"] -> drive_status()
+        ["logout"] -> with :ok <- Token.forget(), do: {:ok, %{signed_in: false}}
+        _other -> {:error, "drive takes login, status or logout"}
+      end
+
+    case result do
+      {:ok, json} -> {0, JSON.encode!(json)}
+      {:error, message} -> {1, JSON.encode!(%{error: message})}
+    end
+  end
+
+  defp drive_status do
+    if Token.signed_in?() do
+      with {:ok, token} <- Token.access_token(),
+           {:ok, email} <- Drive.account_email(token),
+           do: {:ok, signed_in(email)}
+    else
+      {:ok, %{signed_in: false}}
+    end
+  end
+
+  defp signed_in(email), do: %{signed_in: true, email: email}
 
   defp open_params(glimpse, args) do
     switches = glimpse.cli_switches()
@@ -161,6 +197,9 @@ defmodule Glimpse.CLI do
       glimpse kinds              every glimpse: name, description, tags, usage
       glimpse find WORDS         glimpses matching what you want to show, best first
       glimpse ping               check the daemon is running
+      glimpse drive login        sign in to Google Drive (opens the browser)
+      glimpse drive status       whether signed in, and as whom
+      glimpse drive logout       sign out of Google Drive
 
     Window options (screen points, origin top-left of the main screen):
       --x N --y N           top-left corner (default: centred)

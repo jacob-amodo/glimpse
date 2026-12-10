@@ -1,6 +1,6 @@
 ---
 name: glimpse
-description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image or web page would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions, a website or HTML report (optionally restyled with custom CSS), a video (YouTube link, video file, stream or RTSP camera) - or when the user asks to display, show, pop up, put on screen, list or close a glimpse (a display window). Not for images the user already has open.
+description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image or web page would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions, a website or HTML report (optionally restyled with custom CSS), a video (YouTube link, video file, stream or RTSP camera), an image or video in the user's Google Drive - or when the user asks to display, show, pop up, put on screen, list or close a glimpse (a display window). Not for images the user already has open.
 ---
 
 # glimpse
@@ -50,6 +50,27 @@ files (HTML, SVG, PDF); `--css FILE` / `--style "CSS"` restyle the page (add
 pointer), `--volume 0-1` (default 0.5), `--loop`, `--max-height` (YouTube, default 720;
 raise only when asked). A blinking LOADING overlay
 shows until the first frame.
+
+## Google Drive images and videos
+
+Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:
+
+```bash
+glimpse open video "https://drive.google.com/file/d/ID/view" --title "Test rig"
+glimpse open image "https://drive.google.com/file/d/ID/view" --title "Board photo"
+```
+
+Videos stream, at any size; images are downloaded first. Find the link with
+the Google Drive connector's `search_files` (its `viewUrl`).
+
+This needs Glimpse signed in to Drive. If an error says
+`not signed in to Google Drive` or asks to sign in again, tell the user to
+run `glimpse drive login` (it opens their browser), or run it for them and
+let them approve in the browser. `glimpse drive status` shows the account.
+
+Without a sign-in, files up to 10 MB can still come through the connector:
+`download_file_content` saves the file and gives its path (`saved to PATH`,
+or `source: PATH` for an image); open that path.
 
 ## Managing windows
 

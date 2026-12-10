@@ -4,6 +4,36 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-10: Google Drive files stream through a daemon proxy with Glimpse's own sign-in
+
+> **User prompt**
+> build the Google Drive API integration. In the .env I have provided GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Do not handle these directly.
+
+**Context:** Claude's Drive connector refuses files over 10 MB and can't stream, so long Drive videos can't play. The user set up a Google OAuth client and wants Glimpse to use the Drive API.
+**Options considered:**
+- Hand helpers a signed URL or the access token: tokens expire after an hour, mid-video, and would leave the daemon.
+- Download whole files, then play: slow start, disk use, same 1-hour problem for big files.
+- A loopback proxy in the daemon that adds a fresh token to each range request: helpers play it like any URL, no Swift changes, tokens stay in the daemon.
+**Decision:** The proxy (127.0.0.1, random port, a secret path per start), relaying with back-pressure. OAuth Desktop client with PKCE and a loopback redirect, scope `drive.readonly`. Refresh token in the login Keychain, written through `security -i` on stdin so it never appears in argv. Client id and secret read at runtime from `.env` (`GLIMPSE_ENV_FILE`); never copied or logged. Images are still downloaded whole, then shown. The connector stays in the skill as the fallback when not signed in.
+**Why:** The proxy is the only option that plays any size, starts at once and survives token expiry. Decided by Claude; the user chose the Drive API route.
+**Revisit if:** another user on the same Mac needs isolation from the proxy, or Drive adds native streaming URLs.
+
+## 2026-12-10: Google Drive images and videos go through Claude's connector
+
+Superseded by the entry above for signed-in use; kept as the fallback.
+
+> **User prompt**
+> Add support for Google drive videos/images using your connector
+
+**Context:** The user wants Drive images and videos shown in glimpses. Drive files need the user's sign-in; only Claude holds that, through its Google Drive connector.
+**Options considered:**
+- A `drive` source in the daemon: needs its own Google OAuth app and stored tokens; not the connector.
+- Opening the Drive `viewUrl` in the web glimpse: WKWebView has no Google session, so it shows a sign-in page.
+- Claude downloads with the connector, then opens the local file: no new code. Tested: `download_file_content` saves images and videos to a local file and gives its path; files over 10 MB are refused (a 39 MB video was).
+**Decision:** Skill instructions only: search, check size, download, open with the image or video glimpse. Over 10 MB, Claude says so and gives the Drive link.
+**Why:** The user asked for the connector; it already handles sign-in. Decided by Claude.
+**Revisit if:** the connector raises its limit or can stream, or long Drive videos are needed (then a daemon-side Drive source with its own credentials).
+
 ## 2026-12-08: YouTube plays from its HLS playlist, at up to 720p
 
 > **User prompt**
