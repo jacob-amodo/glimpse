@@ -4,6 +4,20 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-10: The agent glimpse follows Claude Code session files through a follow callback
+
+> **User prompt**
+> New glimpse: agent transcript glimpse
+
+**Context:** Show a Claude Code session the way the transcript glimpse shows a meeting, including while it is still running. "Agent transcript" was taken to mean Claude Code sessions (`~/.claude/projects/*/*.jsonl`); the user can redirect.
+**Options considered:**
+- Re-open the window to refresh: loses the reading position.
+- Watch the file in the helper (Swift): parsing would be duplicated in Swift and untestable from Elixir.
+- A generic `follow/1` callback that the window calls every second: the glimpse reads what was appended and returns commands for the helper, and actions see the updated content.
+**Decision:** `follow/1`. `Glimpse.AgentLog` reads complete lines from a byte offset, keeping prompts, replies and tool calls (tool name plus a one-field summary) and dropping thinking, tool output and tagged blocks. Subagents write their own files (all "sidechain" lines); those open too, with the brief as `Task` and replies as `Agent`. The agent kind reuses the transcript helper, which gained `start: "end"` and an `append` command; it moves along with new lines only if the newest line was showing.
+**Why:** Reuses the transcript view and actions; following is available to any future glimpse. Decided by Claude.
+**Revisit if:** Subagents should appear inside the main session's window, tool output should show, or sessions get too large to read in one go at open (this session: 42 MB opened in about 0.4 s).
+
 ## 2026-12-10: The email glimpse reuses the transcript's view and actions
 
 > **User prompt**

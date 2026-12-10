@@ -37,6 +37,12 @@ defmodule Glimpse.TranscriptHelperGuiTest do
     # Jump and mark commands are handled without an answer; the helper stays up.
     Port.command(port, ~s({"cmd":"goto","item":20,"marks":[20,30]}\n))
     Port.command(port, ~s({"cmd":"mark","items":[]}\n))
+
+    Port.command(
+      port,
+      ~s({"cmd":"append","utterances":[{"speaker":"Claude","text":"New line"},{"text":"Bash"}]}\n)
+    )
+
     refute_receive {^port, {:exit_status, _status}}, 300
 
     Port.command(port, ~s({"cmd":"close"}\n))

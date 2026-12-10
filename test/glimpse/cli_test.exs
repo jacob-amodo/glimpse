@@ -67,6 +67,7 @@ defmodule Glimpse.CLITest do
       assert {:local, entries} = CLI.parse(~w(kinds))
 
       assert Enum.map(entries, & &1.name) == [
+               "agent",
                "email",
                "fake",
                "image",
@@ -130,7 +131,7 @@ defmodule Glimpse.CLITest do
       assert {0, out} = CLI.run(~w(find photo))
       assert [%{"name" => "image", "tags" => [_ | _]}] = JSON.decode!(out)
       assert {0, out} = CLI.run(~w(kinds))
-      assert length(JSON.decode!(out)) == 6
+      assert length(JSON.decode!(out)) == 7
     end
 
     test "help needs no daemon and exits 0" do

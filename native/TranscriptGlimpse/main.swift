@@ -1,6 +1,9 @@
-// transcript-glimpse: a past transcript, read like a teleprompter.
+// transcript-glimpse: a transcript, read like a teleprompter. Also shows
+// Claude Code sessions (Glimpse.Kinds.Agent), which start at the end and
+// get new utterances as they are written.
 // Content: {"utterances": [{"speaker": "Ana" | null, "text": "..."}],
-//           "lines": 15, "size": 20.0} (validated by Glimpse.Kinds.Transcript).
+//           "lines": 15, "size": 20.0, "start": "end" (optional)}.
+// Commands: GlimpseStepTextView's, and {"cmd": "append", "utterances": [...]}.
 
 import AppKit
 
@@ -13,15 +16,30 @@ struct TranscriptContent: Decodable {
     let utterances: [Utterance]
     let lines: Int
     let size: Double
+    let start: String?
+}
+
+func display(speaker: String?, text: String) -> String {
+    speaker.map { "\($0): \(text)" } ?? text
 }
 
 GlimpseHost.run(TranscriptContent.self) { content in
-    let items = content.utterances.map { utterance in
-        utterance.speaker.map { "\($0): \(utterance.text)" } ?? utterance.text
+    let view = GlimpseStepTextView(
+        items: content.utterances.map { display(speaker: $0.speaker, text: $0.text) },
+        visibleLines: content.lines, size: CGFloat(content.size),
+        start: content.start == "end" ? .last : .firstLine
+    )
+    let onCommand: ([String: Any]) -> Void = { command in
+        if command["cmd"] as? String == "append", let new = command["utterances"] as? [[String: Any]] {
+            view.append(new.compactMap { utterance in
+                (utterance["text"] as? String).map { display(speaker: utterance["speaker"] as? String, text: $0) }
+            })
+        } else {
+            view.handle(command)
+        }
     }
-    let view = GlimpseStepTextView(items: items, visibleLines: content.lines, size: CGFloat(content.size))
     return GlimpseContent(
         view: GlimpsePanel.frosted(view), naturalSize: view.naturalSize,
-        transparent: true, onCommand: view.handle
+        transparent: true, onCommand: onCommand
     )
 }

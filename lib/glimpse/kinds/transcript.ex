@@ -84,13 +84,26 @@ defmodule Glimpse.Kinds.Transcript do
          :ok <- absolute(path),
          {:ok, text} <- read(path),
          {:ok, utterances} <- utterances(text, path),
-         {:ok, lines} <- lines(Map.get(params, "lines", @default_lines)),
-         {:ok, size} <- size(Map.get(params, "size", @default_size)) do
-      {:ok, %{"utterances" => utterances, "lines" => lines, "size" => size}}
+         {:ok, view} <- check_view(params, "transcript") do
+      {:ok, Map.put(view, "utterances", utterances)}
     end
   end
 
   def validate(_params), do: {:error, "transcript: path is required (a text file)"}
+
+  @doc """
+  Checks `"lines"` and `"size"` in `params`, with their defaults, for any
+  glimpse that uses the transcript helper. `name` starts error messages.
+  """
+  @spec check_view(map(), String.t()) :: {:ok, %{String.t() => number()}} | {:error, String.t()}
+  def check_view(params, name) do
+    with {:ok, lines} <- lines(Map.get(params, "lines", @default_lines)),
+         {:ok, size} <- size(Map.get(params, "size", @default_size)) do
+      {:ok, %{"lines" => lines, "size" => size}}
+    else
+      {:error, "transcript: " <> message} -> {:error, "#{name}: #{message}"}
+    end
+  end
 
   defp no_extra_keys(params) do
     case Map.keys(params) -- @keys do

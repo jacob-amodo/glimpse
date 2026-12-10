@@ -56,6 +56,14 @@ defmodule Glimpse do
   the parameters against the window's content and returns the command to
   send to the helper and the result to report. Both callbacks are optional;
   a glimpse without them has no actions.
+
+  ## Following
+
+  A glimpse whose content changes while it is open (a session still being
+  written) implements `c:follow/1`. The window calls it every second (the
+  `:follow_interval_ms` application env) with its current content, keeps
+  the content it returns (so actions see it), and sends the commands it
+  returns to the helper.
   """
 
   @typedoc """
@@ -121,7 +129,14 @@ defmodule Glimpse do
               {:ok, command :: %{required(String.t()) => term()}, result :: map()}
               | {:error, String.t()}
 
-  @optional_callbacks actions: 0, act: 3
+  @doc """
+  Brings `content` up to date with its source. Returns the new content and
+  the commands that update the helper (`[]` if nothing changed). Called in
+  the window's process; keep it quick.
+  """
+  @callback follow(content :: map()) :: {:ok, content :: map(), [map()]}
+
+  @optional_callbacks actions: 0, act: 3, follow: 1
 
   @doc """
   Validates the kind-specific parameters (string keys, as decoded from JSON)
