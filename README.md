@@ -208,15 +208,15 @@ MapKit has no match by that name (it knows few buildings by name).
 glimpse open map "Dearing House, Sheffield" --pitch 60 --heading 30 --distance 600
 glimpse open map "53.3745,-1.4778" --orbit
 glimpse act map-3 fly "Sheffield Station" --distance 900
-glimpse act map-3 route --from "Dearing House, Sheffield" --to "Sheffield Station" --by walk
+glimpse act map-3 route --from "Dearing House, Sheffield" --to "Sheffield Station" --by cycle
 glimpse act map-3 route --path "53.3745,-1.4778; 53.378,-1.462"
 glimpse act map-3 pin "Peace Gardens, Sheffield" --label "Lunch"
 glimpse act map-3 highlight "Dearing House, Sheffield"
 glimpse act map-3 orbit --speed 8      # or --stop; also view --pitch/--heading/--distance, clear
 ```
 
-Routes are drawn in blue and framed; directions come from MapKit (walk or
-drive). `highlight` draws the building at a place as a translucent blue
+Routes are drawn in blue and framed; directions come from MapKit (walk,
+cycle or drive). `highlight` draws the building at a place as a translucent blue
 block (outline and height from OpenStreetMap). MapKit does not let street
 names be hidden.
 

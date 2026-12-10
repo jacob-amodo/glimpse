@@ -5,7 +5,8 @@
 //
 // Commands (Glimpse.Kinds.Map): {"cmd": "fly", "target", "label", "pitch"?,
 // "heading"?, "distance"?}, {"cmd": "view", ...}, {"cmd": "orbit", "speed"},
-// {"cmd": "pin", "target", "label"}, {"cmd": "route", "stops", "by"} or
+// {"cmd": "pin", "target", "label"}, {"cmd": "route", "stops", "by": walk |
+// cycle | drive} or
 // {"cmd": "route", "points"}, {"cmd": "highlight", "target", "label"},
 // {"cmd": "clear"}. Dragging pans the map, shift-dragging turns and tilts
 // it; a right-drag moves the window. A highlighted building is drawn as a
@@ -134,7 +135,7 @@ final class MapStage: NSView, MKMapViewDelegate, GlimpseMouseTarget {
                 }
                 showRoute([MKPolyline(coordinates: coordinates, count: coordinates.count)], summary: "Path")
             } else if let stops = command["stops"] as? [Any] {
-                route(through: stops.compactMap(MapTarget.init(json:)), driving: command["by"] as? String == "drive")
+                route(through: stops.compactMap(MapTarget.init(json:)), by: command["by"] as? String ?? "walk")
             }
         case "highlight":
             guard let target = MapTarget(json: command["target"]) else { return }
@@ -269,7 +270,7 @@ final class MapStage: NSView, MKMapViewDelegate, GlimpseMouseTarget {
     // MARK: - Routes
 
     /// Directions through `stops`, leg by leg.
-    private func route(through targets: [MapTarget], driving: Bool) {
+    private func route(through targets: [MapTarget], by mode: String) {
         var coordinates: [CLLocationCoordinate2D?] = Array(repeating: nil, count: targets.count)
         let group = DispatchGroup()
         for (index, target) in targets.enumerated() {
@@ -283,18 +284,18 @@ final class MapStage: NSView, MKMapViewDelegate, GlimpseMouseTarget {
             guard let self else { return }
             let found = coordinates.compactMap { $0 }
             guard found.count == targets.count else { return notFound("a stop") }
-            legs(found, driving: driving)
+            legs(found, by: mode)
         }
     }
 
-    private func legs(_ stops: [CLLocationCoordinate2D], driving: Bool) {
+    private func legs(_ stops: [CLLocationCoordinate2D], by mode: String) {
         var routes: [MKRoute?] = Array(repeating: nil, count: stops.count - 1)
         let group = DispatchGroup()
         for index in 0..<(stops.count - 1) {
             let request = MKDirections.Request()
             request.source = Self.item(at: stops[index])
             request.destination = Self.item(at: stops[index + 1])
-            request.transportType = driving ? .automobile : .walking
+            request.transportType = mode == "drive" ? .automobile : mode == "cycle" ? .cycling : .walking
             group.enter()
             MKDirections(request: request).calculate { response, _ in
                 routes[index] = response?.routes.first
@@ -310,7 +311,7 @@ final class MapStage: NSView, MKMapViewDelegate, GlimpseMouseTarget {
             }
             let metres = found.reduce(0) { $0 + $1.distance }
             let minutes = Int((found.reduce(0) { $0 + $1.expectedTravelTime } / 60).rounded())
-            let summary = String(format: "%.1f km %@ · %d min", metres / 1000, driving ? "drive" : "walk", minutes)
+            let summary = String(format: "%.1f km %@ · %d min", metres / 1000, mode, minutes)
             showRoute(found.map(\.polyline), summary: summary)
         }
     }

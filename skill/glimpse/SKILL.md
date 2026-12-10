@@ -137,7 +137,7 @@ dark 3D map, buildings as blocks; `--pitch` (0-80), `--heading`,
 
 - `fly PLACE [--distance M ...]`, `view --heading 90`, `orbit [--speed 8 | --stop]`
 - `pin PLACE [--label TEXT]`, `highlight PLACE` (the building there turns blue)
-- `route --from A --to B [--via "C; D"] [--by walk|drive]`: real directions;
+- `route --from A --to B [--via "C; D"] [--by walk|cycle|drive]`: real directions;
   `route --path "LAT,LON; LAT,LON; ..."`: a line you choose.
 - `clear` removes pins, routes and highlights.
 

@@ -28,7 +28,7 @@ defmodule Glimpse.Kinds.Map do
     * `orbit [--speed DEG_PER_S] [--stop]`: `{"cmd": "orbit", "speed": s}`,
       speed 0 to stop (default 6; negative goes the other way).
     * `pin PLACE [--label TEXT]`: `{"cmd": "pin", "target", "label"}`.
-    * `route --from A --to B [--via "C; D"] [--by walk|drive]`: directions
+    * `route --from A --to B [--via "C; D"] [--by walk|cycle|drive]`: directions
       along streets, `{"cmd": "route", "stops": [target, ...], "by": ...}`;
       or `route --path "LAT,LON; LAT,LON; ..."`: a line through the points,
       `{"cmd": "route", "points": [[lat, lon], ...]}`. The view fits the route.
@@ -182,7 +182,7 @@ defmodule Glimpse.Kinds.Map do
   def act("route", _params, _content),
     do:
       {:error,
-       "map: route takes --from A --to B (and --via, --by walk|drive), or --path \"LAT,LON; ...\""}
+       "map: route takes --from A --to B (and --via, --by walk|cycle|drive), or --path \"LAT,LON; ...\""}
 
   def act("clear", params, _content) do
     with :ok <- only_keys(params, []), do: {:ok, %{"cmd" => "clear"}, %{"cleared" => true}}
@@ -268,8 +268,8 @@ defmodule Glimpse.Kinds.Map do
   defp split_list(text),
     do: text |> String.split(";") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
 
-  defp travel_mode(by) when by in ["walk", "drive"], do: :ok
-  defp travel_mode(by), do: {:error, "map: --by must be walk or drive, got #{inspect(by)}"}
+  defp travel_mode(by) when by in ["walk", "cycle", "drive"], do: :ok
+  defp travel_mode(by), do: {:error, "map: --by must be walk, cycle or drive, got #{inspect(by)}"}
 
   # The camera fields given, checked.
   defp camera(params) do
