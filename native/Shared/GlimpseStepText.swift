@@ -60,8 +60,6 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     private var selection: ClosedRange<Int>?
     private var anchor: Int?
     private var drawnLines: [(line: Int, frame: NSRect)] = []
-    /// When "Sent to Claude" stops showing.
-    private var sentUntil: Date?
     /// The message being typed, and the blinking cursor.
     private var input = ""
     private var cursorOn = true
@@ -119,7 +117,6 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     override func draw(_ dirtyRect: NSRect) {
         wrapIfNeeded()
         drawnLines = []
-        drawSentNotice()
         drawInput()
         guard !lines.isEmpty else { return }
 
@@ -291,7 +288,7 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         guard let (text, items) = selectedText() else { return }
         GlimpseHost.emit(["event": "send", "text": text, "items": items])
         selection = nil
-        showSent()
+        needsDisplay = true
     }
 
     /// The selected lines as written: lines of one item joined with spaces,
@@ -308,12 +305,6 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         }
         guard !parts.isEmpty else { return nil }
         return (parts.map { $0.lines.joined(separator: " ") }.joined(separator: "\n\n"), parts.map(\.item))
-    }
-
-    private func showSent() {
-        sentUntil = Date().addingTimeInterval(1.5)
-        needsDisplay = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.needsDisplay = true }
     }
 
     // MARK: - Typing
@@ -398,7 +389,7 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         input = ""
         selection = nil
         if let echoPrefix { append([echoPrefix + text]) }
-        showSent()
+        needsDisplay = true
     }
 
     /// The typed text (its end, if it doesn't fit) and the cursor: white and
@@ -433,16 +424,6 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     private func nearestTextLine(to point: NSPoint) -> Int? {
         drawnLines.filter { lineItem[$0.line] >= 0 }
             .min { abs($0.frame.midY - point.y) < abs($1.frame.midY - point.y) }?.line
-    }
-
-    /// "Sent to Claude", small, in the top right corner, for a moment after sending.
-    private func drawSentNotice() {
-        guard let sentUntil, Date() < sentUntil else { return }
-        let font = GlimpseFonts.title(size: (currentFont.pointSize * 0.55).rounded())
-        let text = GlimpseFonts.titleText("Sent to Claude") as NSString
-        let size = text.size(withAttributes: [.font: font])
-        text.draw(at: NSPoint(x: bounds.width - padding - size.width, y: bounds.height - padding / 2 - size.height),
-                  withAttributes: [.font: font, .foregroundColor: NSColor(white: 0.75, alpha: 1)])
     }
 
     // MARK: - Scrolling
