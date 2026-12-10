@@ -1,6 +1,7 @@
 defmodule Glimpse.Windows do
   @moduledoc """
-  The window manager API used by the daemon: open, list and close windows.
+  The window manager API used by the daemon: open, list, act on and close
+  windows.
   Windows run under `Glimpse.WindowSupervisor` and are found through
   `Glimpse.WindowRegistry`.
   """
@@ -38,6 +39,15 @@ defmodule Glimpse.Windows do
     @registry
     |> Registry.select([{{:_, :_, :"$1"}, [], [:"$1"]}])
     |> Enum.sort_by(&sequence(&1.id))
+  end
+
+  @doc "Runs `action` on window `id`; see `Glimpse.Window.act/3`."
+  @spec act(String.t(), String.t(), map()) :: {:ok, map()} | {:error, String.t()}
+  def act(id, action, params) do
+    case Registry.lookup(@registry, id) do
+      [{pid, _info}] -> Window.act(pid, action, params)
+      [] -> {:error, "no open window with id #{inspect(id)}"}
+    end
   end
 
   @doc "Closes window `id`."

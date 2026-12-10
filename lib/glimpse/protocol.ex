@@ -7,11 +7,12 @@ defmodule Glimpse.Protocol do
       {"op": "ping"}
       {"op": "open", "kind": "image", "params": {"path": "/abs/a.png", "width": 400}}
       {"op": "list"}
+      {"op": "act", "id": "transcript-3", "action": "goto", "params": {"fraction": 0.5}}
       {"op": "close", "id": "image-7"}
       {"op": "close_all"}
 
   Responses are `{"ok": true, "result": ...}` or `{"ok": false, "error": "..."}`.
-  Results: ping `{"pong": true}`; open a window info; list a list of window infos; close `{"closed": id}`; close_all
+  Results: ping `{"pong": true}`; open a window info; list a list of window infos; act the action's result; close `{"closed": id}`; close_all
   `{"closed": count}`.
   """
 
@@ -51,11 +52,21 @@ defmodule Glimpse.Protocol do
 
   defp dispatch(%{"op" => "list"}), do: {:ok, Windows.list()}
 
+  defp dispatch(%{"op" => "act", "id" => id, "action" => action} = request)
+       when is_binary(id) and is_binary(action) do
+    case Map.get(request, "params", %{}) do
+      %{} = params -> Windows.act(id, action, params)
+      _other -> {:error, "act: params must be an object"}
+    end
+  end
+
   defp dispatch(%{"op" => "close", "id" => id}) when is_binary(id) do
     with :ok <- Windows.close(id), do: {:ok, %{closed: id}}
   end
 
   defp dispatch(%{"op" => "close_all"}), do: {:ok, %{closed: Windows.close_all()}}
+
+  defp dispatch(%{"op" => "act"}), do: {:error, "act: missing or invalid id or action"}
 
   defp dispatch(%{"op" => op}) when op in ["open", "close"],
     do: {:error, "#{op}: missing or invalid #{if op == "open", do: "kind", else: "id"}"}

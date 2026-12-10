@@ -10,6 +10,7 @@ case "$mode" in
     while read -r line; do
       case "$line" in
         *'"close"'*) echo '{"event":"closed","by":"command"}'; exit 0 ;;
+        *) [ -n "$FAKE_GLIMPSE_LOG" ] && printf '%s\n' "$line" >> "$FAKE_GLIMPSE_LOG" ;;
       esac
     done
     exit 0 ;;

@@ -11,9 +11,12 @@ import AppKit
 import Foundation
 
 /// What a glimpse gives the host: its view and its natural size in points.
+/// `onCommand` receives the stdin commands other than close (a glimpse's
+/// actions), on the main thread.
 struct GlimpseContent {
     let view: NSView
     let naturalSize: NSSize
+    var onCommand: (([String: Any]) -> Void)?
 }
 
 /// A failure the helper reports to the daemon as an `error` event.
@@ -122,7 +125,7 @@ enum GlimpseHost {
         window.orderFrontRegardless()
 
         emit(["event": "ready", "frame": topLeftFrame(window.frame, screen: screen)])
-        listenForCommands()
+        listenForCommands(content.onCommand)
         app.run()
         exit(0)
     }
@@ -184,14 +187,16 @@ enum GlimpseHost {
 
     /// Reads commands on a background thread. End of stdin means the daemon is
     /// gone, so the window closes without reporting.
-    private static func listenForCommands() {
+    private static func listenForCommands(_ onCommand: (([String: Any]) -> Void)?) {
         Thread.detachNewThread {
             while let line = readLine() {
                 guard let data = line.data(using: .utf8),
                       let command = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      command["cmd"] as? String == "close"
+                      let name = command["cmd"] as? String
                 else { continue }
-                DispatchQueue.main.async { finish(by: "command") }
+                DispatchQueue.main.async {
+                    if name == "close" { finish(by: "command") } else { onCommand?(command) }
+                }
             }
             DispatchQueue.main.async { exit(0) }
         }

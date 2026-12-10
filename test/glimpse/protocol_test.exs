@@ -46,4 +46,14 @@ defmodule Glimpse.ProtocolTest do
     assert %{"ok" => false, "error" => msg} = JSON.decode!(Protocol.handle_line("{nope\n"))
     assert msg =~ "JSON"
   end
+
+  test "act" do
+    %{"result" => %{"id" => id}} =
+      call(%{"op" => "open", "kind" => "fake", "params" => %{"mode" => "ok"}})
+
+    assert call(%{"op" => "act", "id" => id, "action" => "echo", "params" => %{"word" => "x"}}) ==
+             %{"ok" => true, "result" => %{"echoed" => "x", "times" => 1, "mode" => "ok"}}
+
+    assert %{"ok" => false, "error" => "act: missing" <> _} = call(%{"op" => "act", "id" => id})
+  end
 end

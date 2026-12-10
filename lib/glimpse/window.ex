@@ -59,6 +59,13 @@ defmodule Glimpse.Window do
     end
   end
 
+  @doc """
+  Runs action `action` of the window's glimpse (`c:Glimpse.act/3`): sends the
+  helper its command and returns the result. The helper doesn't answer.
+  """
+  @spec act(pid(), String.t(), map()) :: {:ok, map()} | {:error, String.t()}
+  def act(pid, action, params), do: GenServer.call(pid, {:act, action, params})
+
   @impl true
   def init({id, glimpse, window, content}) do
     Process.flag(:trap_exit, true)
@@ -76,7 +83,7 @@ defmodule Glimpse.Window do
       }
 
       {:ok, _owner} = Registry.register(Glimpse.WindowRegistry, id, info)
-      {:ok, %{port: port, info: info, closing: nil}}
+      {:ok, %{port: port, info: info, closing: nil, glimpse: glimpse, content: content}}
     else
       {:error, message, port} ->
         kill(port)
@@ -88,6 +95,20 @@ defmodule Glimpse.Window do
   end
 
   @impl true
+  def handle_call({:act, action, params}, _from, state) do
+    reply =
+      if function_exported?(state.glimpse, :act, 3) do
+        with {:ok, command, result} <- state.glimpse.act(action, params, state.content) do
+          send_command(state.port, command)
+          {:ok, result}
+        end
+      else
+        {:error, "#{state.info.kind} windows have no actions"}
+      end
+
+    {:reply, reply, state}
+  end
+
   def handle_call(:close, from, state) do
     send_command(state.port, %{"cmd" => "close"})
     Process.send_after(self(), :close_timeout, close_timeout())

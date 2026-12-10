@@ -36,7 +36,8 @@ defmodule Glimpse do
 
       {"window": <validated Glimpse.WindowOptions>, "content": <validate/1 result>}
 
-  Later stdin lines are commands; the only one so far is `{"cmd": "close"}`.
+  Later stdin lines are commands: `{"cmd": "close"}`, and those a glimpse's
+  `c:act/3` returns (see "Actions").
   End of stdin (the daemon died) closes the window.
 
   The helper writes events to stdout, one per line:
@@ -46,6 +47,15 @@ defmodule Glimpse do
       {"event": "closed", "by": "user" | "command"} (then exits 0)
 
   Frames are in screen points, origin at the top-left of the main screen.
+
+  ## Actions
+
+  A glimpse may let Claude act on an open window (`glimpse act ID ACTION`),
+  for example to jump to part of a transcript. It lists its actions in
+  `c:actions/0` and handles them in `c:act/3`, in the daemon: `act/3` checks
+  the parameters against the window's content and returns the command to
+  send to the helper and the result to report. Both callbacks are optional;
+  a glimpse without them has no actions.
   """
 
   @typedoc """
@@ -91,6 +101,27 @@ defmodule Glimpse do
 
   @doc "Extra command-line switches for this glimpse (e.g. `[font_size: :float]`)."
   @callback cli_switches() :: [{atom(), switch_type()}]
+
+  @typedoc """
+  An action: its name, positional arguments and switches, read by the CLI
+  like `c:cli_args/0` and `c:cli_switches/0`.
+  """
+  @type action_spec :: {String.t(), [{String.t(), arg_type()}], [{atom(), switch_type()}]}
+
+  @doc "Actions on an open window, e.g. `[{\"goto\", [], [line: :integer]}]`."
+  @callback actions() :: [action_spec()]
+
+  @doc """
+  Handles `action` with its parameters (string keys) for a window showing
+  `content` (the map `c:validate/1` returned). Returns the command for the
+  helper (a JSON object with a `"cmd"` key) and the result to report, or an
+  error. Must be fast and side-effect free.
+  """
+  @callback act(action :: String.t(), params :: map(), content :: map()) ::
+              {:ok, command :: %{required(String.t()) => term()}, result :: map()}
+              | {:error, String.t()}
+
+  @optional_callbacks actions: 0, act: 3
 
   @doc """
   Validates the kind-specific parameters (string keys, as decoded from JSON)

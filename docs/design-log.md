@@ -4,6 +4,21 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-10: Claude acts on open windows through glimpse actions, checked in the daemon
+
+> **User prompt**
+> Make sure you can jump to a specific part, search for a specific word (not me, Claude). So if I tell you, jump halfway through, you can still affect the glimpse and mark the line with a small dot on the left or right for instance
+> generic act should be the first pr I think
+
+**Context:** Windows could only be opened and closed. The transcript glimpse needs Claude to move an open window (jump, search, mark), and other glimpses will want similar controls.
+**Options considered:**
+- A transcript-only command: quick, but every glimpse would add its own.
+- Forward raw JSON to the helper (`glimpse send ID JSON`): generic, but no validation, no result for Claude, and searches would run in Swift.
+- Optional `actions/0` and `act/3` on the `Glimpse` behaviour: the daemon checks each action against the window's content, sends the helper a command, and answers with a result at once.
+**Decision:** The behaviour callbacks, `glimpse act ID ACTION`, protocol op `act`, and `onCommand` in `GlimpseHost`. The CLI reads an action's arguments from the kind in the window id. `kinds` lists actions.
+**Why:** One mechanism for all glimpses; Claude gets errors and results (such as search matches) without a round trip to the helper; logic stays in tested Elixir. The user asked for it as its own PR, first. Design decided by Claude.
+**Revisit if:** an action needs state only the helper knows (such as where the user has scrolled); then helpers need to answer commands.
+
 ## 2026-12-10: Google Drive files stream through a daemon proxy with Glimpse's own sign-in
 
 > **User prompt**

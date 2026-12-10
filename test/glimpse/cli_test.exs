@@ -153,4 +153,31 @@ defmodule Glimpse.CLITest do
       assert json =~ "login, status or logout"
     end
   end
+
+  describe "act" do
+    test "parses an action's arguments and switches, by the window's kind" do
+      assert CLI.parse(["act", "fake-12", "echo", "hello", "--times", "2"]) ==
+               {:request,
+                %{
+                  "op" => "act",
+                  "id" => "fake-12",
+                  "action" => "echo",
+                  "params" => %{"word" => "hello", "times" => 2}
+                }}
+    end
+
+    test "errors name what is wrong" do
+      assert {:error, msg} = CLI.parse(["act", "fake-1", "dance"])
+      assert msg =~ "known: echo"
+      assert {:error, msg} = CLI.parse(["act", "image-1", "goto"])
+      assert msg =~ "image windows have no actions"
+      assert {:error, msg} = CLI.parse(["act", "fake-1", "echo"])
+      assert msg =~ "takes 1 argument"
+      assert {:error, msg} = CLI.parse(["act", "fake-1", "echo", "x", "--loud"])
+      assert msg =~ "--loud"
+      assert {:error, msg} = CLI.parse(["act", "nope-1", "x"])
+      assert msg =~ "unknown glimpse"
+      assert {:error, _msg} = CLI.parse(["act", "fake-1"])
+    end
+  end
 end

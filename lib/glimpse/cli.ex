@@ -6,6 +6,7 @@ defmodule Glimpse.CLI do
 
       glimpse open image PATH [--x X --y Y --width W --height H --on-top --title T]
       glimpse list
+      glimpse act ID ACTION [ARGS...]
       glimpse close ID
       glimpse close --all
       glimpse kinds
@@ -85,6 +86,16 @@ defmodule Glimpse.CLI do
 
   def parse(["open"]), do: {:error, "open needs a glimpse: #{kind_names()}"}
 
+  def parse(["act", id, action | args]) do
+    with {:ok, glimpse} <- Kinds.fetch(String.replace(id, ~r/-\d+\z/, "")),
+         {:ok, {_name, specs, switches}} <- action_spec(glimpse, action),
+         {:ok, params} <- params("#{glimpse.name()} #{action}", specs, switches, [], args) do
+      {:request, %{"op" => "act", "id" => id, "action" => action, "params" => params}}
+    end
+  end
+
+  def parse(["act" | _rest]), do: {:error, "act takes a window id and an action"}
+
   def parse([command | _rest]),
     do: {:error, "unknown command #{inspect(command)}; see `glimpse help`"}
 
@@ -119,25 +130,42 @@ defmodule Glimpse.CLI do
 
   defp signed_in(email), do: %{signed_in: true, email: email}
 
-  defp open_params(glimpse, args) do
-    switches = glimpse.cli_switches()
+  defp action_spec(glimpse, action) do
+    actions = Catalog.actions(glimpse)
+
+    case List.keyfind(actions, action, 0) do
+      nil when actions == [] ->
+        {:error, "#{glimpse.name()} windows have no actions"}
+
+      nil ->
+        {:error,
+         "unknown action #{inspect(action)} for #{glimpse.name()} (known: #{Enum.map_join(actions, ", ", &elem(&1, 0))})"}
+
+      spec ->
+        {:ok, spec}
+    end
+  end
+
+  defp open_params(glimpse, args),
+    do: params(glimpse.name(), glimpse.cli_args(), glimpse.cli_switches(), @window_switches, args)
+
+  # Positional arguments and switches as a params map; `what` names the
+  # command in errors.
+  defp params(what, specs, switches, extra_switches, args) do
     parse_types = Enum.map(switches, fn {key, type} -> {key, option_parser_type(type)} end)
 
     {options, positional, invalid} =
-      OptionParser.parse(args, strict: @window_switches ++ parse_types)
+      OptionParser.parse(args, strict: extra_switches ++ parse_types)
 
     options = Enum.map(options, &expand_path_switch(&1, switches))
 
-    specs = glimpse.cli_args()
-
     cond do
       invalid != [] ->
-        {:error,
-         "invalid option(s) for #{glimpse.name()}: #{Enum.map_join(invalid, ", ", &elem(&1, 0))}"}
+        {:error, "invalid option(s) for #{what}: #{Enum.map_join(invalid, ", ", &elem(&1, 0))}"}
 
       length(positional) != length(specs) ->
         {:error,
-         "#{glimpse.name()} takes #{length(specs)} argument(s): #{Enum.map_join(specs, " ", &elem(&1, 0))}"}
+         "#{what} takes #{length(specs)} argument(s): #{Enum.map_join(specs, " ", &elem(&1, 0))}"}
 
       true ->
         with {:ok, values} <- convert_args(specs, positional) do
@@ -185,13 +213,17 @@ defmodule Glimpse.CLI do
   defp kind_names, do: Enum.map_join(Kinds.all(), ", ", & &1.name())
 
   defp help_text do
-    kinds = Enum.map_join(Catalog.entries(), "\n", &"  #{&1.usage}")
+    kinds =
+      Catalog.entries()
+      |> Enum.flat_map(&[&1.usage | Enum.map(&1.actions, fn action -> "  " <> action end)])
+      |> Enum.map_join("\n", &"  #{&1}")
 
     """
     glimpse: show things to the user in borderless windows.
 
     #{kinds}
       glimpse list               open windows, as JSON
+      glimpse act ID ACTION ...  act on an open window (actions are listed by `kinds`)
       glimpse close ID           close one window
       glimpse close --all        close every window
       glimpse kinds              every glimpse: name, description, tags, usage

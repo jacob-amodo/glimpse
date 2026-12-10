@@ -38,4 +38,15 @@ defmodule Glimpse.Test.FakeGlimpse do
     do: {:ok, params}
 
   def validate(_params), do: {:error, "fake: mode must be one of #{Enum.join(@modes, ", ")}"}
+
+  @impl true
+  def actions, do: [{"echo", [{"word", :string}], [times: :integer]}]
+
+  @impl true
+  def act("echo", %{"word" => word} = params, %{"mode" => mode}),
+    do:
+      {:ok, %{"cmd" => "echo", "word" => word},
+       %{"echoed" => word, "times" => Map.get(params, "times", 1), "mode" => mode}}
+
+  def act(action, _params, _content), do: {:error, "fake: no action #{action}"}
 end
