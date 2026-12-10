@@ -14,11 +14,20 @@ import Foundation
 /// A `transparent` glimpse gets a clear, non-opaque window: its view draws
 /// its own background, translucent or shaped. `onCommand` receives the
 /// stdin commands other than close (a glimpse's actions), on the main thread.
+/// `menuItems` adds items above Close in the right-click menu; it is asked
+/// each time the menu opens.
 struct GlimpseContent {
     let view: NSView
     let naturalSize: NSSize
     var transparent = false
     var onCommand: (([String: Any]) -> Void)?
+    var menuItems: (() -> [NSMenuItem])?
+}
+
+/// A view that handles some left-drags itself (to select text, say) instead
+/// of letting them move the window. `point` is in the view's coordinates.
+protocol GlimpseMouseTarget: NSView {
+    func takesMouse(at point: NSPoint) -> Bool
 }
 
 /// A failure the helper reports to the daemon as an `error` event.
@@ -48,23 +57,37 @@ private struct Config<Content: Decodable>: Decodable {
 }
 
 /// Borderless windows can't become key by default; allowing it lets the
-/// right-click menu and keyboard work. Any left-drag moves the window, and a
-/// right-click (or control-click) shows the window's menu, whatever view is
-/// under the mouse, so content views such as web views can't replace it.
+/// right-click menu and keyboard work. A left-drag moves the window unless it
+/// starts where a `GlimpseMouseTarget` takes the mouse. A right-click (or
+/// control-click) shows the window's menu, whatever view is under the mouse,
+/// so content views such as web views can't replace it.
 private final class GlimpseWindow: NSWindow {
-    var contextMenu: NSMenu?
+    var makeMenu: (() -> NSMenu)?
 
     override var canBecomeKey: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
         let isContextClick = event.type == .rightMouseDown
             || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
-        if isContextClick, let menu = contextMenu, let view = contentView {
+        if isContextClick, let menu = makeMenu?(), let view = contentView {
             NSMenu.popUpContextMenu(menu, with: event, for: view)
-        } else if event.type == .leftMouseDown {
+        } else if event.type == .leftMouseDown, !targetTakesMouse(event) {
             performDrag(with: event)
         } else {
             super.sendEvent(event)
+        }
+    }
+
+    private func targetTakesMouse(_ event: NSEvent) -> Bool {
+        guard let content = contentView,
+              var view = content.hitTest(content.convert(event.locationInWindow, from: nil))
+        else { return false }
+        while true {
+            if let target = view as? GlimpseMouseTarget {
+                return target.takesMouse(at: target.convert(event.locationInWindow, from: nil))
+            }
+            guard let parent = view.superview else { return false }
+            view = parent
         }
     }
 }
@@ -118,7 +141,7 @@ enum GlimpseHost {
         window.title = config.window.title ?? ""
         window.collectionBehavior = [.canJoinAllSpaces]
 
-        window.contextMenu = closeMenu()
+        window.makeMenu = { menu(adding: content.menuItems?() ?? []) }
 
         let container = NSView(frame: NSRect(origin: .zero, size: size))
         content.view.frame = container.bounds
@@ -180,8 +203,12 @@ enum GlimpseHost {
         @objc func close(_ sender: Any?) { GlimpseHost.finish(by: "user") }
     }
 
-    private static func closeMenu() -> NSMenu {
+    /// The glimpse's own items, then Close.
+    private static func menu(adding items: [NSMenuItem]) -> NSMenu {
         let menu = NSMenu()
+        menu.autoenablesItems = false
+        items.forEach(menu.addItem)
+        if !items.isEmpty { menu.addItem(.separator()) }
         let item = NSMenuItem(title: "Close", action: #selector(MenuTarget.close(_:)), keyEquivalent: "")
         item.target = menuTarget
         menu.addItem(item)

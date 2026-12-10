@@ -6,16 +6,17 @@ defmodule Glimpse.Client do
 
   @doc """
   Sends `request` (a map encodable as JSON) and returns the decoded result.
-  Waits up to 10 s. A missing daemon gives an error saying how to start it.
+  Waits up to `timeout_ms` (default 10 s) for the reply. A missing daemon
+  gives an error saying how to start it.
   """
-  @spec request(map(), String.t()) :: {:ok, term()} | {:error, String.t()}
-  def request(request, socket_path) do
+  @spec request(map(), String.t(), pos_integer()) :: {:ok, term()} | {:error, String.t()}
+  def request(request, socket_path, timeout_ms \\ @timeout_ms) do
     options = [:binary, packet: :line, active: false, buffer: @buffer_bytes]
 
     case :gen_tcp.connect({:local, socket_path}, 0, options, @timeout_ms) do
       {:ok, socket} ->
         try do
-          exchange(socket, request)
+          exchange(socket, request, timeout_ms)
         after
           :gen_tcp.close(socket)
         end
@@ -30,9 +31,9 @@ defmodule Glimpse.Client do
     end
   end
 
-  defp exchange(socket, request) do
+  defp exchange(socket, request, timeout_ms) do
     with :ok <- :gen_tcp.send(socket, JSON.encode!(request) <> "\n"),
-         {:ok, line} <- :gen_tcp.recv(socket, 0, @timeout_ms),
+         {:ok, line} <- :gen_tcp.recv(socket, 0, timeout_ms),
          {:ok, response} <- JSON.decode(line) do
       case response do
         %{"ok" => true, "result" => result} -> {:ok, result}

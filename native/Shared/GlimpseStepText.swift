@@ -9,6 +9,12 @@
 // separates items and is stepped over, never current. It draws no
 // background; put it on a `GlimpsePanel`.
 //
+// Selecting: drag across lines (a click selects one line, a double-click the
+// whole item); dragging where there is no text still moves the window. The
+// right-click menu sends the selection to Claude as a `send` event:
+// `{"event": "send", "text": "...", "items": [i, ...]}`, items from 0, text
+// as written (not upper case), items separated by a blank line.
+//
 // Commands (Glimpse.TextNav), indexes from 0:
 // `{"cmd": "goto", "item": i, "marks": [...]}` makes item i's first line the
 // current one; `{"cmd": "mark", "items": [...]}`. Marked items get a dot in
@@ -16,7 +22,7 @@
 
 import AppKit
 
-final class GlimpseStepTextView: NSView {
+final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     /// Where reading starts: the first line alone at the bottom, the first
     /// lines filling the view, or the last line (the newest, when following).
     enum Start { case firstLine, filled, last }
@@ -42,6 +48,13 @@ final class GlimpseStepTextView: NSView {
     private var current = 0
     /// Trackpad travel not yet turned into whole lines.
     private var pendingDelta: CGFloat = 0
+    /// Selected lines, the line a drag started on, and where each visible
+    /// line was last drawn.
+    private var selection: ClosedRange<Int>?
+    private var anchor: Int?
+    private var drawnLines: [(line: Int, frame: NSRect)] = []
+    /// When "Sent to Claude" stops showing.
+    private var sentUntil: Date?
 
     /// A phrase of ten average words, to size views about ten words wide.
     private static let tenWords = "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN"
@@ -49,7 +62,7 @@ final class GlimpseStepTextView: NSView {
 
     init(items: [String], visibleLines: Int, size: CGFloat,
          gapBetweenItems: Bool = false, start: Start = .firstLine) {
-        self.items = items.map(GlimpseFonts.titleText)
+        self.items = items
         self.visibleLines = max(visibleLines, 1)
         self.gapBetweenItems = gapBetweenItems
         self.start = start
@@ -89,6 +102,8 @@ final class GlimpseStepTextView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         wrapIfNeeded()
+        drawnLines = []
+        drawSentNotice()
         guard !lines.isEmpty else { return }
 
         // Bottom-up: the current line, then earlier ones until the top edge.
@@ -105,9 +120,17 @@ final class GlimpseStepTextView: NSView {
     }
 
     private func draw(line index: Int, font: NSFont, color: NSColor, bottom: CGFloat, lineHeight: CGFloat) {
+        let frame = NSRect(x: padding, y: bottom, width: bounds.width - 2 * padding, height: lineHeight)
+        drawnLines.append((index, frame))
+        if selection?.contains(index) == true {
+            NSColor(white: 1, alpha: 0.13).setFill()
+            frame.insetBy(dx: -padding / 3, dy: 0).fill()
+        }
+
         // Centre the glyph box vertically in its line.
         let origin = NSPoint(x: padding, y: bottom + (lineHeight - Self.height(of: font)) / 2)
-        (lines[index] as NSString).draw(at: origin, withAttributes: [.font: font, .foregroundColor: color])
+        (GlimpseFonts.titleText(lines[index]) as NSString)
+            .draw(at: origin, withAttributes: [.font: font, .foregroundColor: color])
 
         if isMarked(line: index) {
             let radius = (font.capHeight * 0.18).rounded()
@@ -141,6 +164,8 @@ final class GlimpseStepTextView: NSView {
         lineItem = []
         wrapItems(from: 0, width: width)
         wrappedWidth = width
+        selection = nil
+        anchor = nil
         guard !lines.isEmpty else { return }
         switch start {
         case .filled?: current = min(visibleLines - 1, lines.count - 1)
@@ -170,7 +195,7 @@ final class GlimpseStepTextView: NSView {
     func append(_ newItems: [String]) {
         guard !newItems.isEmpty else { return }
         let first = items.count
-        items += newItems.map(GlimpseFonts.titleText)
+        items += newItems
         guard wrappedWidth > 0 else { return }  // wrapped when first drawn
         let wasAtEnd = lines.isEmpty || current >= textLine(from: lines.count - 1, step: -1)
         wrapItems(from: first, width: wrappedWidth)
@@ -198,7 +223,90 @@ final class GlimpseStepTextView: NSView {
     }
 
     private func measure(_ text: String) -> CGFloat {
-        (text as NSString).size(withAttributes: [.font: currentFont]).width
+        (GlimpseFonts.titleText(text) as NSString).size(withAttributes: [.font: currentFont]).width
+    }
+
+    // MARK: - Selecting and sending
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    func takesMouse(at point: NSPoint) -> Bool { textLine(at: point) != nil }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let line = textLine(at: convert(event.locationInWindow, from: nil)) else { return }
+        if event.clickCount >= 2 {
+            let item = lineItem[line]
+            selection = lineItem.firstIndex(of: item)!...lineItem.lastIndex(of: item)!
+            anchor = nil
+        } else {
+            anchor = line
+            selection = line...line
+        }
+        needsDisplay = true
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let anchor, let line = nearestTextLine(to: convert(event.locationInWindow, from: nil)) else { return }
+        selection = min(anchor, line)...max(anchor, line)
+        needsDisplay = true
+    }
+
+    /// Items for the window's right-click menu.
+    func menuItems() -> [NSMenuItem] {
+        let send = NSMenuItem(title: "Send to Claude", action: #selector(sendSelection), keyEquivalent: "")
+        let clear = NSMenuItem(title: "Clear Selection", action: #selector(clearSelection), keyEquivalent: "")
+        for item in [send, clear] {
+            item.target = self
+            item.isEnabled = selection != nil
+        }
+        return [send, clear]
+    }
+
+    @objc private func sendSelection() {
+        guard let selection else { return }
+        // Lines of one item join with spaces; items are separated by a blank line.
+        var parts: [(item: Int, lines: [String])] = []
+        for line in selection where lineItem[line] >= 0 {
+            if parts.last?.item == lineItem[line] {
+                parts[parts.count - 1].lines.append(lines[line])
+            } else {
+                parts.append((lineItem[line], [lines[line]]))
+            }
+        }
+        guard !parts.isEmpty else { return }
+        GlimpseHost.emit([
+            "event": "send",
+            "text": parts.map { $0.lines.joined(separator: " ") }.joined(separator: "\n\n"),
+            "items": parts.map(\.item),
+        ])
+        self.selection = nil
+        sentUntil = Date().addingTimeInterval(1.5)
+        needsDisplay = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.needsDisplay = true }
+    }
+
+    @objc private func clearSelection() {
+        selection = nil
+        needsDisplay = true
+    }
+
+    private func textLine(at point: NSPoint) -> Int? {
+        drawnLines.first { $0.frame.insetBy(dx: -padding / 2, dy: 0).contains(point) && lineItem[$0.line] >= 0 }?.line
+    }
+
+    private func nearestTextLine(to point: NSPoint) -> Int? {
+        drawnLines.filter { lineItem[$0.line] >= 0 }
+            .min { abs($0.frame.midY - point.y) < abs($1.frame.midY - point.y) }?.line
+    }
+
+    /// "Sent to Claude", small, in the top right corner, for a moment after sending.
+    private func drawSentNotice() {
+        guard let sentUntil, Date() < sentUntil else { return }
+        let font = GlimpseFonts.title(size: (currentFont.pointSize * 0.55).rounded())
+        let text = GlimpseFonts.titleText("Sent to Claude") as NSString
+        let size = text.size(withAttributes: [.font: font])
+        text.draw(at: NSPoint(x: bounds.width - padding - size.width, y: bounds.height - padding / 2 - size.height),
+                  withAttributes: [.font: font, .foregroundColor: NSColor(white: 0.75, alpha: 1)])
     }
 
     // MARK: - Scrolling

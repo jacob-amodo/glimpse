@@ -17,6 +17,13 @@ case "$mode" in
   error) echo '{"event":"error","message":"fake failure"}'; exit 1 ;;
   crash) exit 3 ;;
   hang) exec sleep 30 ;;
+  send)
+    echo "$ready"
+    echo '{"event":"send","text":"Selected lines","items":[0,2]}'
+    while read -r line; do
+      case "$line" in *'"close"'*) echo '{"event":"closed","by":"command"}'; exit 0 ;; esac
+    done
+    exit 0 ;;
   user_close)
     echo "$ready"
     sleep 0.2

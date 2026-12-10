@@ -45,6 +45,9 @@ defmodule Glimpse do
       {"event": "ready", "frame": {"x": .., "y": .., "width": .., "height": ..}}
       {"event": "error", "message": "..."}          (then exits non-zero)
       {"event": "closed", "by": "user" | "command"} (then exits 0)
+      {"event": "send", "text": "...", "items": [i, ...]}
+                                                    (text the user sent to Claude;
+                                                     goes to Glimpse.Inbox)
 
   Frames are in screen points, origin at the top-left of the main screen.
 

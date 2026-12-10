@@ -45,7 +45,7 @@ defmodule Glimpse.CLI do
 
   def run(argv) do
     with {:request, request} <- parse(argv),
-         {:ok, result} <- Client.request(request, Paths.socket()) do
+         {:ok, result} <- send_request(request) do
       {0, JSON.encode!(result)}
     else
       {:local, result} -> {0, JSON.encode!(result)}
@@ -53,6 +53,20 @@ defmodule Glimpse.CLI do
       {:error, message} -> {1, JSON.encode!(%{error: message})}
     end
   end
+
+  # The inbox is read, then acknowledged, so nothing is lost if this process
+  # dies while waiting (see Glimpse.Inbox).
+  defp send_request(%{"op" => "inbox", "wait_ms" => wait} = request) do
+    with {:ok, entries} <- Client.request(request, Paths.socket(), wait + 10_000),
+         ids = Enum.map(entries, & &1["id"]),
+         {:ok, _acked} <- ack(ids),
+         do: {:ok, entries}
+  end
+
+  defp send_request(request), do: Client.request(request, Paths.socket())
+
+  defp ack([]), do: {:ok, %{}}
+  defp ack(ids), do: Client.request(%{"op" => "inbox_ack", "ids" => ids}, Paths.socket())
 
   @doc """
   Turns command-line arguments into a `Glimpse.Protocol` request, without
@@ -72,6 +86,14 @@ defmodule Glimpse.CLI do
   end
 
   def parse(["ping"]), do: {:request, %{"op" => "ping"}}
+
+  def parse(["inbox" | args]) do
+    case OptionParser.parse(args, strict: [wait: :boolean, timeout: :integer]) do
+      {opts, [], []} -> inbox_request(opts)
+      _bad -> {:error, "inbox takes --wait and --timeout SECONDS"}
+    end
+  end
+
   def parse(["close", "--all"]), do: {:request, %{"op" => "close_all"}}
   def parse(["close", "-" <> _option]), do: {:error, "close takes a window id or --all"}
   def parse(["close", id]), do: {:request, %{"op" => "close", "id" => id}}
@@ -129,6 +151,17 @@ defmodule Glimpse.CLI do
   end
 
   defp signed_in(email), do: %{signed_in: true, email: email}
+
+  # Waits only with --wait: up to --timeout seconds, default an hour.
+  defp inbox_request(opts) do
+    seconds = Keyword.get(opts, :timeout, 3600)
+
+    cond do
+      seconds < 1 -> {:error, "inbox: --timeout must be at least 1 second"}
+      opts[:wait] -> {:request, %{"op" => "inbox", "wait_ms" => seconds * 1000}}
+      true -> {:request, %{"op" => "inbox", "wait_ms" => 0}}
+    end
+  end
 
   defp action_spec(glimpse, action) do
     actions = Catalog.actions(glimpse)
@@ -224,6 +257,9 @@ defmodule Glimpse.CLI do
     #{kinds}
       glimpse list               open windows, as JSON
       glimpse act ID ACTION ...  act on an open window (actions are listed by `kinds`)
+      glimpse inbox [--wait] [--timeout S]
+                                 what the user sent to Claude from windows (selected
+                                 text); --wait blocks until something arrives
       glimpse close ID           close one window
       glimpse close --all        close every window
       glimpse kinds              every glimpse: name, description, tags, usage

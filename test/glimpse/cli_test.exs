@@ -193,4 +193,21 @@ defmodule Glimpse.CLITest do
       assert {:error, _msg} = CLI.parse(["act", "fake-1"])
     end
   end
+
+  describe "inbox" do
+    test "reads without waiting, or waits up to --timeout seconds (default an hour)" do
+      assert CLI.parse(["inbox"]) == {:request, %{"op" => "inbox", "wait_ms" => 0}}
+
+      assert CLI.parse(["inbox", "--wait"]) ==
+               {:request, %{"op" => "inbox", "wait_ms" => 3_600_000}}
+
+      assert CLI.parse(["inbox", "--wait", "--timeout", "5"]) ==
+               {:request, %{"op" => "inbox", "wait_ms" => 5_000}}
+    end
+
+    test "rejects other arguments" do
+      assert {:error, _message} = CLI.parse(["inbox", "now"])
+      assert {:error, _message} = CLI.parse(["inbox", "--wait", "--timeout", "0"])
+    end
+  end
 end
