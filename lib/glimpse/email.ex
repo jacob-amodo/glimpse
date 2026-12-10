@@ -17,6 +17,11 @@ defmodule Glimpse.Email do
   close to the longest line and doesn't end a sentence is joined with the
   next. List items (`-`, `*`, `•`, `1.`) and quoted lines (`>`) keep their
   own lines.
+
+  Gmail's plain-text versions of HTML mail are cleaned up: link targets
+  written as `( https://... )` are dropped (a line left starting with
+  punctuation joins the one above), as are rule lines (`*****`, `-----`)
+  and lines holding only spaces, including non-breaking ones.
   """
 
   @type t :: %{
@@ -34,6 +39,10 @@ defmodule Glimpse.Email do
   # A line this close to the longest one was probably wrapped.
   @wrap_slack 15
   @own_line ~r/\A(?:[-*•]\s|\d+[.)]\s|>)/u
+  @link ~r/\s*\(\s*https?:\/\/[^\s)]*\s*\)/u
+  @rule ~r/\A\s*(?:[*]{3,}|-{3,}|={3,}|_{3,})\s*\z/u
+  @blank ~r/\A[\s\x{00A0}\x{034F}\x{200B}\x{FEFF}]*\z/u
+  @joins_previous ~r/\A[,.;:!?)]/u
 
   @doc """
   Parses `text`. Errors if it doesn't start with a header block holding a
@@ -139,7 +148,12 @@ defmodule Glimpse.Email do
   defp offset_s(_utc), do: 0
 
   defp paragraphs(lines) do
-    lines = Enum.map(lines, &String.trim_trailing/1)
+    lines =
+      lines
+      |> Enum.map(&String.replace(&1, @link, ""))
+      |> Enum.reject(&(&1 =~ @rule))
+      |> Enum.map(&if(&1 =~ @blank, do: "", else: String.trim_trailing(&1)))
+
     width = lines |> Enum.map(&String.length/1) |> Enum.max(fn -> 0 end)
     wrapped? = width >= @min_wrap_width
 
@@ -156,9 +170,16 @@ defmodule Glimpse.Email do
     |> Enum.map(&String.trim/1)
     |> Enum.reduce([], fn
       line, [{text, last} | rest] = acc ->
-        if wrapped? and continues?(last, width) and not (line =~ @own_line),
-          do: [{text <> " " <> line, line} | rest],
-          else: [{line, line} | acc]
+        cond do
+          line =~ @joins_previous ->
+            [{text <> line, last <> line} | rest]
+
+          wrapped? and continues?(last, width) and not (line =~ @own_line) ->
+            [{text <> " " <> line, line} | rest]
+
+          true ->
+            [{line, line} | acc]
+        end
 
       line, [] ->
         [{line, line}]

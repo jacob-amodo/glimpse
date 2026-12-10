@@ -96,4 +96,19 @@ defmodule Glimpse.EmailTest do
     assert parse!("Subject: S\n\nHi Tom,\nThanks for that\nCheers").paragraphs ==
              ["Hi Tom,", "Thanks for that", "Cheers"]
   end
+
+  test "drops Gmail's link targets, rule lines and blank-looking lines" do
+    body =
+      "Roboflow\n( https://roboflow.com/?utm=1 )\n\n\u00A0\n\n" <>
+        "****\nProve it works.\n****\n\n" <>
+        "Connect Claude\n( https://claude.ai/x?y=1 ), Cursor\n( https://cursor.com/m ), or Codex\n" <>
+        "Read more →\n( https://example.com/a )\n"
+
+    assert parse!("Subject: S\n\n" <> body).paragraphs == [
+             "Roboflow",
+             "Prove it works.",
+             "Connect Claude, Cursor, or Codex",
+             "Read more →"
+           ]
+  end
 end
