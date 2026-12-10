@@ -11,11 +11,13 @@ import AppKit
 import Foundation
 
 /// What a glimpse gives the host: its view and its natural size in points.
-/// `onCommand` receives the stdin commands other than close (a glimpse's
-/// actions), on the main thread.
+/// A `transparent` glimpse gets a clear, non-opaque window: its view draws
+/// its own background, translucent or shaped. `onCommand` receives the
+/// stdin commands other than close (a glimpse's actions), on the main thread.
 struct GlimpseContent {
     let view: NSView
     let naturalSize: NSSize
+    var transparent = false
     var onCommand: (([String: Any]) -> Void)?
 }
 
@@ -110,7 +112,8 @@ enum GlimpseHost {
         )
         window.isReleasedWhenClosed = false
         window.hasShadow = true
-        window.backgroundColor = .windowBackgroundColor
+        window.backgroundColor = content.transparent ? .clear : .windowBackgroundColor
+        window.isOpaque = !content.transparent
         window.level = config.window.onTop == true ? .floating : .normal
         window.title = config.window.title ?? ""
         window.collectionBehavior = [.canJoinAllSpaces]

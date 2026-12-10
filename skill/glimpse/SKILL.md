@@ -56,6 +56,27 @@ pointer), `--volume 0-1` (default 0.5), `--loop`, `--max-height` (YouTube, defau
 raise only when asked). A blinking LOADING overlay
 shows until the first frame.
 
+## Transcripts
+
+`glimpse open transcript FILE` shows a past transcript, one utterance per line.
+For a Notion meeting: fetch the meeting page with the Notion connector's
+`fetch` and `include_transcript: true`, write the spoken lines (the last
+section of the page, one paragraph per utterance) to a text file in your
+scratch folder, and open that. Don't save transcripts in the user's projects.
+
+When the user asks to move it, use its actions; utterances count from 1:
+
+```bash
+glimpse act ID goto --fraction 0.5     # "jump halfway"
+glimpse act ID goto --utterance 120
+glimpse act ID find "camera" [--match 2]   # marks every match, jumps to one
+glimpse act ID unmark
+```
+
+Each prints the utterance it jumped to (and the match numbers for `find`), so
+you can tell the user what is on screen. To find a topic rather than a word,
+read the file yourself and `goto` the utterance.
+
 ## Google Drive images and videos
 
 Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:

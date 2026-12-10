@@ -15,6 +15,7 @@ defmodule Glimpse.KindsTest do
     assert Kinds.all() == [
              Glimpse.Test.FakeGlimpse,
              Glimpse.Kinds.Image,
+             Glimpse.Kinds.Transcript,
              Glimpse.Kinds.Video,
              Glimpse.Kinds.Web
            ]
