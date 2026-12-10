@@ -39,6 +39,7 @@ glimpse's actions with its usage.
 | `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
 | `web`   | A web page or local file (HTML, SVG, PDF), restyled with custom CSS | `URL [--css FILE] [--style CSS]` |
 | `video` | A YouTube link, video file, http(s)/HLS URL or RTSP camera stream | `SOURCE [--audio MODE] [--volume V] [--loop] [--max-height H]` |
+| `transcript` | A past transcript, read line by line like a teleprompter | `PATH [--lines N] [--size PT]` |
 
 `image` is the basic tool and the template for the others (see
 [Adding a glimpse](#adding-a-glimpse)).
@@ -106,6 +107,29 @@ glimpse open video https://youtu.be/aqz-KE-bpKQ?t=60 --title "Big Buck Bunny"
 glimpse open video clip.mov --loop --audio off
 glimpse open video rtsp://camera.local:554/stream1 --title "Front door"
 ```
+
+### Transcript glimpse
+
+A past transcript (a UTF-8 text file, one utterance per line) in a slightly
+translucent dark panel, about ten words wide and `--lines` tall (default 15).
+The bottom line is the current one, white at `--size` points (default 20);
+earlier lines are 80 % of that, grey, darker towards the top. Scrolling moves
+whole lines: one per line height of trackpad travel, one per wheel notch.
+Text is in the title font, upper case. `Glimpse.Transcript` drops timestamps,
+leading dashes and bullets, and keeps `Name:` labels as speakers.
+
+Claude moves it with actions (utterances numbered from 1):
+
+```bash
+glimpse open transcript meeting.txt --title "Standup 30 Oct"
+glimpse act transcript-4 goto --fraction 0.5   # halfway; marks it with a dot
+glimpse act transcript-4 goto --utterance 120
+glimpse act transcript-4 find kipster --match 2   # marks every match, jumps to the 2nd
+glimpse act transcript-4 unmark
+```
+
+For a Notion meeting, Claude reads the transcript with the Notion connector
+(`fetch` with `include_transcript`) and saves it to a file first.
 
 ### Google Drive
 
@@ -291,6 +315,8 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/kinds/image.ex` | Image glimpse: metadata, validates the path |
 | `lib/glimpse/kinds/web.ex` | Web glimpse: metadata, validates the URL and CSS |
 | `lib/glimpse/kinds/video.ex` | Video glimpse: metadata, classifies the source, audio options |
+| `lib/glimpse/kinds/transcript.ex` | Transcript glimpse: reads the file; goto, find and unmark actions |
+| `lib/glimpse/transcript.ex` | Transcript text to utterances: timestamps, dashes, speakers |
 | `lib/glimpse/catalog.ex` | `kinds` and `find`: metadata and word search |
 | `lib/glimpse/paths.ex` | Socket, helper, tool (ffmpeg, yt-dlp), `.env` and Drive cache locations |
 | `lib/glimpse/google/login.ex` | `glimpse drive login`: browser sign-in, loopback redirect, PKCE |
@@ -311,6 +337,7 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `native/VideoGlimpse/VideoStage.swift` | Video window view: player, overlay, audio modes |
 | `native/VideoGlimpse/AVVideo.swift` | Files, URLs and YouTube (via yt-dlp) through AVPlayer |
 | `native/VideoGlimpse/RtspVideo.swift` | RTSP through ffmpeg as JPEG frames |
+| `native/TranscriptGlimpse/TranscriptView.swift` | Transcript view: wrapping, line-step scrolling, fade, jumps and dots |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |
 | `skill/glimpse/SKILL.md` | The skill that tells Claude how to use the tools |

@@ -14,7 +14,8 @@ defmodule Glimpse.MixProject do
       swift_helpers: [
         {"image-glimpse", "native/ImageGlimpse"},
         {"web-glimpse", "native/WebGlimpse"},
-        {"video-glimpse", "native/VideoGlimpse"}
+        {"video-glimpse", "native/VideoGlimpse"},
+        {"transcript-glimpse", "native/TranscriptGlimpse"}
       ],
       escript: [main_module: Glimpse.CLI, path: "_build/escript/glimpse", app: nil],
       releases: [glimpse: [include_executables_for: [:unix]]],

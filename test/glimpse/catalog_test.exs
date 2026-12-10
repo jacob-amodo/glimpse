@@ -85,8 +85,13 @@ defmodule Glimpse.CatalogTest do
   test "entries list each glimpse's actions" do
     entries = Map.new(Catalog.entries(), &{&1.name, &1})
 
-    assert entries["fake"].actions == ["glimpse act ID echo WORD [--times TIMES]"]
+    assert entries["transcript"].actions == [
+             "glimpse act ID goto [--utterance UTTERANCE] [--fraction FRACTION]",
+             "glimpse act ID find TEXT [--match MATCH]",
+             "glimpse act ID unmark"
+           ]
 
+    assert entries["fake"].actions == ["glimpse act ID echo WORD [--times TIMES]"]
     assert entries["image"].actions == []
   end
 end
