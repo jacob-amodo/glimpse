@@ -20,22 +20,15 @@ defmodule Glimpse.Kinds.Transcript do
 
   ## Actions
 
-  Utterances are numbered from 1, in file order. A jump puts the utterance's
-  first line at the bottom, as the current line, and marks it with a dot.
-
-    * `goto --utterance N` or `goto --fraction F` (0 = start, 0.5 = halfway,
-      1 = end).
-    * `find TEXT [--match K]`: utterances containing TEXT (any case, speaker
-      included); jumps to the K-th (default 1) and marks them all.
-    * `unmark`: removes the dots.
-
-  Helper commands: `{"cmd": "goto", "utterance": i, "marks": [i, ...]}` and
-  `{"cmd": "mark", "utterances": []}`, with indexes from 0.
+  `Glimpse.TextNav`'s, over utterances (numbered from 1, in file order):
+  `goto --utterance N | --fraction F`, `find TEXT [--match K]`, `unmark`.
+  A jump puts the utterance's first line at the bottom, as the current
+  line, and marks it with a dot. Results add the utterance's `"speaker"`.
   """
 
   @behaviour Glimpse
 
-  alias Glimpse.Transcript
+  alias Glimpse.{TextNav, Transcript}
 
   @keys ~w(path lines size)
   @max_bytes 5_000_000
@@ -67,101 +60,23 @@ defmodule Glimpse.Kinds.Transcript do
   def cli_switches, do: [lines: :integer, size: :float]
 
   @impl true
-  def actions,
-    do: [
-      {"goto", [], [utterance: :integer, fraction: :float]},
-      {"find", [{"text", :string}], [match: :integer]},
-      {"unmark", [], []}
-    ]
+  def actions, do: TextNav.actions("utterance")
 
   @impl true
-  def act("goto", params, %{"utterances" => utterances}) do
-    count = length(utterances)
+  def act(action, params, %{"utterances" => utterances}) do
+    texts = Enum.map(utterances, &searchable/1)
 
-    with {:ok, index} <- goto_index(params, count) do
-      jump(utterances, index, [index], %{})
+    with {:ok, command, %{"utterance" => n} = result} <-
+           TextNav.act(action, params, texts, "utterance", "transcript") do
+      utterance = Enum.at(utterances, n - 1)
+
+      {:ok, command,
+       %{result | "text" => utterance["text"]} |> Map.put("speaker", utterance["speaker"])}
     end
   end
 
-  def act("find", %{"text" => text} = params, %{"utterances" => utterances})
-      when is_binary(text) and text != "" do
-    with :ok <- only_keys(params, ~w(text match)),
-         [_ | _] = matches <- matches(utterances, text),
-         {:ok, index} <- nth_match(matches, Map.get(params, "match", 1)) do
-      numbers = Enum.map(matches, &(&1 + 1))
-
-      jump(utterances, index, matches, %{
-        "matches" => numbers,
-        "match" => Map.get(params, "match", 1)
-      })
-    else
-      [] -> {:error, "transcript: no utterance contains #{inspect(text)}"}
-      {:error, message} -> {:error, message}
-    end
-  end
-
-  def act("find", _params, _content), do: {:error, "transcript: find needs some text"}
-
-  def act("unmark", params, _content) do
-    with :ok <- only_keys(params, []),
-         do: {:ok, %{"cmd" => "mark", "utterances" => []}, %{"marks" => 0}}
-  end
-
-  def act(action, _params, _content),
-    do: {:error, "transcript: unknown action #{inspect(action)}"}
-
-  defp goto_index(%{"utterance" => n} = params, count) when map_size(params) == 1 do
-    if is_integer(n) and n in 1..count//1,
-      do: {:ok, n - 1},
-      else: {:error, "transcript: utterance must be 1 to #{count}, got #{inspect(n)}"}
-  end
-
-  defp goto_index(%{"fraction" => f} = params, count) when map_size(params) == 1 do
-    if is_number(f) and f >= 0 and f <= 1,
-      do: {:ok, round(f * (count - 1))},
-      else: {:error, "transcript: fraction must be 0 to 1, got #{inspect(f)}"}
-  end
-
-  defp goto_index(_params, _count),
-    do: {:error, "transcript: goto takes one of --utterance N or --fraction F"}
-
-  defp matches(utterances, text) do
-    needle = String.downcase(text)
-
-    for {utterance, index} <- Enum.with_index(utterances),
-        String.contains?(String.downcase("#{utterance["speaker"]} #{utterance["text"]}"), needle),
-        do: index
-  end
-
-  defp nth_match(matches, k) when is_integer(k) and k >= 1 and k <= length(matches),
-    do: {:ok, Enum.at(matches, k - 1)}
-
-  defp nth_match(matches, k),
-    do: {:error, "transcript: match must be 1 to #{length(matches)}, got #{inspect(k)}"}
-
-  defp jump(utterances, index, marks, extra) do
-    utterance = Enum.at(utterances, index)
-
-    result =
-      Map.merge(extra, %{
-        "utterance" => index + 1,
-        "of" => length(utterances),
-        "speaker" => utterance["speaker"],
-        "text" => utterance["text"]
-      })
-
-    {:ok, %{"cmd" => "goto", "utterance" => index, "marks" => marks}, result}
-  end
-
-  defp only_keys(params, keys) do
-    case Map.keys(params) -- keys do
-      [] ->
-        :ok
-
-      extra ->
-        {:error, "transcript: unknown parameters #{Enum.map_join(extra, ", ", &inspect/1)}"}
-    end
-  end
+  defp searchable(%{"speaker" => nil, "text" => text}), do: text
+  defp searchable(%{"speaker" => speaker, "text" => text}), do: "#{speaker}: #{text}"
 
   @impl true
   def validate(%{"path" => path} = params) when is_binary(path) do

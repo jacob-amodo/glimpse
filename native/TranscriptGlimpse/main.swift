@@ -4,17 +4,24 @@
 
 import AppKit
 
+struct Utterance: Decodable {
+    let speaker: String?
+    let text: String
+}
+
 struct TranscriptContent: Decodable {
-    let utterances: [TranscriptView.Utterance]
+    let utterances: [Utterance]
     let lines: Int
     let size: Double
 }
 
 GlimpseHost.run(TranscriptContent.self) { content in
-    let view = TranscriptView(
-        utterances: content.utterances, visibleLines: content.lines, size: CGFloat(content.size)
-    )
+    let items = content.utterances.map { utterance in
+        utterance.speaker.map { "\($0): \(utterance.text)" } ?? utterance.text
+    }
+    let view = GlimpseStepTextView(items: items, visibleLines: content.lines, size: CGFloat(content.size))
     return GlimpseContent(
-        view: view.panel(), naturalSize: view.naturalSize, transparent: true, onCommand: view.handle
+        view: GlimpsePanel.frosted(view), naturalSize: view.naturalSize,
+        transparent: true, onCommand: view.handle
     )
 }

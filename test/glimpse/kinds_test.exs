@@ -13,6 +13,7 @@ defmodule Glimpse.KindsTest do
 
   test "finds every module that implements Glimpse, sorted by name" do
     assert Kinds.all() == [
+             Glimpse.Kinds.Email,
              Glimpse.Test.FakeGlimpse,
              Glimpse.Kinds.Image,
              Glimpse.Kinds.Transcript,

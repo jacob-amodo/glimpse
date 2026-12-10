@@ -15,7 +15,8 @@ defmodule Glimpse.MixProject do
         {"image-glimpse", "native/ImageGlimpse"},
         {"web-glimpse", "native/WebGlimpse"},
         {"video-glimpse", "native/VideoGlimpse"},
-        {"transcript-glimpse", "native/TranscriptGlimpse"}
+        {"transcript-glimpse", "native/TranscriptGlimpse"},
+        {"email-glimpse", "native/EmailGlimpse"}
       ],
       escript: [main_module: Glimpse.CLI, path: "_build/escript/glimpse", app: nil],
       releases: [glimpse: [include_executables_for: [:unix]]],
