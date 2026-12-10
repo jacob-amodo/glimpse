@@ -88,14 +88,14 @@ defmodule Glimpse.Kinds.TranscriptActionsTest do
 
   test "goto an utterance, numbered from 1" do
     assert act("goto", %{"utterance" => 2}) ==
-             {:ok, %{"cmd" => "goto", "utterance" => 1, "marks" => [1]},
+             {:ok, %{"cmd" => "goto", "item" => 1, "marks" => [1]},
               %{"utterance" => 2, "of" => 5, "speaker" => "Ana", "text" => "Tripod for a day"}}
   end
 
   test "goto a fraction of the way through" do
-    assert {:ok, %{"utterance" => 0}, %{"utterance" => 1}} = act("goto", %{"fraction" => 0})
-    assert {:ok, %{"utterance" => 2}, %{"utterance" => 3}} = act("goto", %{"fraction" => 0.5})
-    assert {:ok, %{"utterance" => 4}, %{"utterance" => 5}} = act("goto", %{"fraction" => 1})
+    assert {:ok, %{"item" => 0}, %{"utterance" => 1}} = act("goto", %{"fraction" => 0})
+    assert {:ok, %{"item" => 2}, %{"utterance" => 3}} = act("goto", %{"fraction" => 0.5})
+    assert {:ok, %{"item" => 4}, %{"utterance" => 5}} = act("goto", %{"fraction" => 1})
   end
 
   test "goto rejects out-of-range, missing or both positions" do
@@ -111,11 +111,11 @@ defmodule Glimpse.Kinds.TranscriptActionsTest do
   end
 
   test "find marks every match and jumps to the first, or the one asked for" do
-    assert {:ok, %{"cmd" => "goto", "utterance" => 0, "marks" => [0, 2]},
+    assert {:ok, %{"cmd" => "goto", "item" => 0, "marks" => [0, 2]},
             %{"matches" => [1, 3], "match" => 1, "utterance" => 1}} =
              act("find", %{"text" => "KIPSTER"})
 
-    assert {:ok, %{"utterance" => 2}, %{"match" => 2, "utterance" => 3}} =
+    assert {:ok, %{"item" => 2}, %{"match" => 2, "utterance" => 3}} =
              act("find", %{"text" => "kipster", "match" => 2})
   end
 
@@ -132,7 +132,7 @@ defmodule Glimpse.Kinds.TranscriptActionsTest do
   end
 
   test "unmark clears the dots without moving" do
-    assert act("unmark", %{}) == {:ok, %{"cmd" => "mark", "utterances" => []}, %{"marks" => 0}}
+    assert act("unmark", %{}) == {:ok, %{"cmd" => "mark", "items" => []}, %{"marks" => 0}}
   end
 
   test "unknown actions are errors" do

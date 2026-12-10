@@ -77,6 +77,23 @@ Each prints the utterance it jumped to (and the match numbers for `find`), so
 you can tell the user what is on screen. To find a topic rather than a word,
 read the file yourself and `goto` the utterance.
 
+## Email
+
+`glimpse open email FILE` shows one email. Get it with the Gmail connector
+(`search_threads`, then `get_message`) and write it to a text file in your
+scratch folder, never the user's projects:
+
+```text
+Subject: <subject>
+From: <display name> <address>
+Date: <date as given, e.g. 2026-12-10T12:11:24Z>
+
+<plaintextBody, as is>
+```
+
+Actions are as for transcripts, over paragraphs: `goto --paragraph N |
+--fraction F`, `find TEXT [--match K]`, `unmark`.
+
 ## Google Drive images and videos
 
 Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:

@@ -4,6 +4,20 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-10: The email glimpse reuses the transcript's view and actions
+
+> **User prompt**
+> Do an email glimpse, with a similar design to the transcript. Keep title, sender & date at the top
+
+**Context:** A second text glimpse with the transcript's look, plus a fixed header.
+**Options considered:**
+- Copy the transcript helper and actions: fast, two copies to keep in step.
+- Generalise the transcript glimpse with an email mode: one kind doing two jobs, muddled arguments.
+- Extract the shared parts: `Glimpse.TextNav` (goto, find, unmark over a list of texts) and, in Swift, `GlimpsePanel` (frosted panel) and `GlimpseStepTextView` (line-step text); each glimpse keeps only its parsing and layout.
+**Decision:** Extract. The email file is a header block (Subject, From, Date) and the body, written by Claude from the Gmail connector. Hard-wrapped plain-text lines are rejoined when they run near the body's longest line and don't end a sentence. Paragraphs get a blank line between them, never current when scrolling. The email opens with its first lines filling the panel, not the first line alone at the bottom: an email is read from the top. Helper commands now say `item`/`items` for both glimpses.
+**Why:** Composition and reuse, per the design principles. Decided by Claude.
+**Revisit if:** Rich (HTML) mail matters, or threads should show as one glimpse.
+
 ## 2026-12-10: The transcript glimpse reads a text file and scrolls by whole lines
 
 > **User prompt**

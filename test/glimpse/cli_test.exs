@@ -65,7 +65,16 @@ defmodule Glimpse.CLITest do
 
     test "kinds and find are answered locally, from the catalog" do
       assert {:local, entries} = CLI.parse(~w(kinds))
-      assert Enum.map(entries, & &1.name) == ["fake", "image", "transcript", "video", "web"]
+
+      assert Enum.map(entries, & &1.name) == [
+               "email",
+               "fake",
+               "image",
+               "transcript",
+               "video",
+               "web"
+             ]
+
       assert {:local, [%{name: "image"}]} = CLI.parse(~w(find a photo))
       assert {:local, []} = CLI.parse(~w(find hologram))
       assert {:error, msg} = CLI.parse(~w(find))
@@ -121,7 +130,7 @@ defmodule Glimpse.CLITest do
       assert {0, out} = CLI.run(~w(find photo))
       assert [%{"name" => "image", "tags" => [_ | _]}] = JSON.decode!(out)
       assert {0, out} = CLI.run(~w(kinds))
-      assert length(JSON.decode!(out)) == 5
+      assert length(JSON.decode!(out)) == 6
     end
 
     test "help needs no daemon and exits 0" do

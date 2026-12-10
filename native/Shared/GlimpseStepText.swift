@@ -1,37 +1,41 @@
-// TranscriptView: transcript lines, read upwards, over a dark frosted panel
-// (see `TranscriptView.panel`).
+// GlimpseStepTextView: text read upwards, scrolled a whole line at a time.
 //
-// Utterances are word-wrapped to the view's width. The bottom line is the
-// current one: white, at `size`. Above it are the earlier lines, at 80 % of
-// `size`, grey, darker the older they are. Scrolling (wheel or trackpad)
-// moves the current line by whole lines: a trackpad swipe one line per line
-// height of travel, a mouse wheel one line per notch. Text is in the house
-// title font, upper case.
+// Items (utterances, paragraphs) are word-wrapped to the view's width, in
+// the house title font, upper case. The bottom line is the current one:
+// white, at `size`. Above it are the earlier lines, at 80 % of `size`, grey,
+// darker the older they are. Scrolling (wheel or trackpad) moves the current
+// line by whole lines: a trackpad swipe one line per line height of travel,
+// a mouse wheel one line per notch. With `gapBetweenItems`, a blank line
+// separates items and is stepped over, never current. It draws no
+// background; put it on a `GlimpsePanel`.
 //
-// Commands from the daemon (Glimpse.Kinds.Transcript actions) jump to an
-// utterance, making its first line the current one, and mark utterances
-// with a dot in the left margin of their first line.
+// Commands (Glimpse.TextNav), indexes from 0:
+// `{"cmd": "goto", "item": i, "marks": [...]}` makes item i's first line the
+// current one; `{"cmd": "mark", "items": [...]}`. Marked items get a dot in
+// the left margin of their first line.
 
 import AppKit
 
-final class TranscriptView: NSView {
-    struct Utterance: Decodable {
-        let speaker: String?
-        let text: String
-    }
+final class GlimpseStepTextView: NSView {
+    /// Where reading starts: the first line alone at the bottom, or the
+    /// first lines filling the view.
+    enum Start { case firstLine, filled }
 
-    private let utterances: [Utterance]
+    let padding: CGFloat
+
+    private let items: [String]
     private let visibleLines: Int
+    private let gapBetweenItems: Bool
+    private var start: Start?
     private let currentFont: NSFont
     private let earlierFont: NSFont
-    private let padding: CGFloat
     private let currentLineHeight: CGFloat
     private let earlierLineHeight: CGFloat
 
-    /// Wrapped lines, the utterance each belongs to, and the width they were
-    /// wrapped to.
+    /// Wrapped lines, the item each belongs to (-1 for a gap), and the width
+    /// they were wrapped to.
     private var lines: [String] = []
-    private var lineUtterance: [Int] = []
+    private var lineItem: [Int] = []
     private var marks: Set<Int> = []
     private var wrappedWidth: CGFloat = -1
     /// Index in `lines` of the bottom (current) line.
@@ -39,44 +43,19 @@ final class TranscriptView: NSView {
     /// Trackpad travel not yet turned into whole lines.
     private var pendingDelta: CGFloat = 0
 
-    /// A phrase of ten average words, to size the window about ten words wide.
+    /// A phrase of ten average words, to size views about ten words wide.
     private static let tenWords = "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN"
-    private static let lineSpacing: CGFloat = 1.35
-    private static let cornerRadius: CGFloat = 14
+    static let lineSpacing: CGFloat = 1.35
 
-    /// The view on a slightly translucent panel: a dark blur of what is
-    /// behind the window, with rounded corners. Give the panel to the host.
-    func panel() -> NSView {
-        let panel = NSVisualEffectView()
-        panel.material = .hudWindow
-        panel.blendingMode = .behindWindow
-        panel.state = .active
-        panel.appearance = NSAppearance(named: .darkAqua)
-        panel.maskImage = Self.roundedMask(radius: Self.cornerRadius)
-        frame = panel.bounds
-        autoresizingMask = [.width, .height]
-        panel.addSubview(self)
-        return panel
-    }
-
-    private static func roundedMask(radius: CGFloat) -> NSImage {
-        let edge = 2 * radius + 1
-        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
-            return true
-        }
-        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        image.resizingMode = .stretch
-        return image
-    }
-
-    init(utterances: [Utterance], visibleLines: Int, size: CGFloat) {
-        self.utterances = utterances
+    init(items: [String], visibleLines: Int, size: CGFloat,
+         gapBetweenItems: Bool = false, start: Start = .firstLine) {
+        self.items = items.map(GlimpseFonts.titleText)
         self.visibleLines = max(visibleLines, 1)
+        self.gapBetweenItems = gapBetweenItems
+        self.start = start
         currentFont = GlimpseFonts.title(size: size)
         earlierFont = GlimpseFonts.title(size: (size * 0.8).rounded())
-        padding = (size * 0.9).rounded()
+        padding = Self.padding(size: size)
         currentLineHeight = (Self.height(of: currentFont) * Self.lineSpacing).rounded()
         earlierLineHeight = (Self.height(of: earlierFont) * Self.lineSpacing).rounded()
         super.init(frame: .zero)
@@ -87,20 +66,28 @@ final class TranscriptView: NSView {
 
     /// About ten words wide; `visibleLines` lines tall.
     var naturalSize: NSSize {
-        let width = (Self.tenWords as NSString).size(withAttributes: [.font: currentFont]).width
-        return NSSize(
-            width: (width + 2 * padding).rounded(),
+        NSSize(
+            width: Self.naturalWidth(size: currentFont.pointSize),
             height: 2 * padding + currentLineHeight + CGFloat(visibleLines - 1) * earlierLineHeight
         )
+    }
+
+    /// The natural width for text whose current line is `size` points.
+    static func naturalWidth(size: CGFloat) -> CGFloat {
+        let font = GlimpseFonts.title(size: size)
+        let width = (tenWords as NSString).size(withAttributes: [.font: font]).width
+        return (width + 2 * padding(size: size)).rounded()
+    }
+
+    static func padding(size: CGFloat) -> CGFloat { (size * 0.9).rounded() }
+
+    static func height(of font: NSFont) -> CGFloat {
+        font.ascender - font.descender + font.leading
     }
 
     // MARK: - Drawing
 
     override func draw(_ dirtyRect: NSRect) {
-        // A dark tint over the blur keeps the text readable on light desktops.
-        NSColor(white: 0, alpha: 0.45).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: Self.cornerRadius, yRadius: Self.cornerRadius).fill()
-
         wrapIfNeeded()
         guard !lines.isEmpty else { return }
 
@@ -119,8 +106,7 @@ final class TranscriptView: NSView {
 
     private func draw(line index: Int, font: NSFont, color: NSColor, bottom: CGFloat, lineHeight: CGFloat) {
         // Centre the glyph box vertically in its line.
-        let glyphHeight = Self.height(of: font)
-        let origin = NSPoint(x: padding, y: bottom + (lineHeight - glyphHeight) / 2)
+        let origin = NSPoint(x: padding, y: bottom + (lineHeight - Self.height(of: font)) / 2)
         (lines[index] as NSString).draw(at: origin, withAttributes: [.font: font, .foregroundColor: color])
 
         if isMarked(line: index) {
@@ -132,10 +118,10 @@ final class TranscriptView: NSView {
         }
     }
 
-    /// The first line of a marked utterance.
+    /// The first line of a marked item.
     private func isMarked(line index: Int) -> Bool {
-        let utterance = lineUtterance[index]
-        return marks.contains(utterance) && (index == 0 || lineUtterance[index - 1] != utterance)
+        let item = lineItem[index]
+        return item >= 0 && marks.contains(item) && (index == 0 || lineItem[index - 1] != item)
     }
 
     /// Light grey just above the current line, dark grey at the top.
@@ -152,14 +138,25 @@ final class TranscriptView: NSView {
         guard width > 0, width != wrappedWidth else { return }
         let fraction = lines.isEmpty ? 0 : CGFloat(current) / CGFloat(lines.count)
         lines = []
-        lineUtterance = []
-        for (index, utterance) in utterances.enumerated() {
-            let wrapped = wrap(Self.displayText(utterance), width: width)
+        lineItem = []
+        for (index, item) in items.enumerated() {
+            if gapBetweenItems, index > 0 {
+                lines.append("")
+                lineItem.append(-1)
+            }
+            let wrapped = wrap(item, width: width)
             lines += wrapped
-            lineUtterance += Array(repeating: index, count: wrapped.count)
+            lineItem += Array(repeating: index, count: wrapped.count)
         }
         wrappedWidth = width
-        current = lines.isEmpty ? 0 : min(Int((fraction * CGFloat(lines.count)).rounded()), lines.count - 1)
+        guard !lines.isEmpty else { return }
+        switch start {
+        case .filled?: current = min(visibleLines - 1, lines.count - 1)
+        case .firstLine?: current = 0
+        case nil: current = min(Int((fraction * CGFloat(lines.count)).rounded()), lines.count - 1)
+        }
+        start = nil
+        current = textLine(from: current, step: -1)
     }
 
     /// Greedy word wrap, measured in the current line's (larger) font so a
@@ -185,15 +182,6 @@ final class TranscriptView: NSView {
         (text as NSString).size(withAttributes: [.font: currentFont]).width
     }
 
-    private static func displayText(_ utterance: Utterance) -> String {
-        let text = utterance.speaker.map { "\($0): \(utterance.text)" } ?? utterance.text
-        return GlimpseFonts.titleText(text)
-    }
-
-    private static func height(of font: NSFont) -> CGFloat {
-        font.ascender - font.descender + font.leading
-    }
-
     // MARK: - Scrolling
 
     override func scrollWheel(with event: NSEvent) {
@@ -211,33 +199,41 @@ final class TranscriptView: NSView {
         }
     }
 
+    private func move(by steps: Int) {
+        guard steps != 0, !lines.isEmpty else { return }
+        let next = textLine(from: min(max(current + steps, 0), lines.count - 1), step: steps > 0 ? 1 : -1)
+        if next != current {
+            current = next
+            needsDisplay = true
+        }
+    }
+
+    /// `line`, or the nearest text line from it in the direction of `step`
+    /// (the other way at either end): gaps are never current.
+    private func textLine(from line: Int, step: Int) -> Int {
+        var candidate = line
+        while lineItem.indices.contains(candidate), lineItem[candidate] < 0 { candidate += step }
+        if lineItem.indices.contains(candidate) { return candidate }
+        candidate = line
+        while lineItem.indices.contains(candidate), lineItem[candidate] < 0 { candidate -= step }
+        return lineItem.indices.contains(candidate) ? candidate : line
+    }
+
     // MARK: - Commands
 
-    /// `{"cmd": "goto", "utterance": i, "marks": [...]}` or
-    /// `{"cmd": "mark", "utterances": [...]}`, indexes from 0.
     func handle(_ command: [String: Any]) {
         wrapIfNeeded()
         switch command["cmd"] as? String {
         case "goto":
             if let marks = command["marks"] as? [Int] { self.marks = Set(marks) }
-            if let utterance = command["utterance"] as? Int,
-               let line = lineUtterance.firstIndex(of: utterance) {
+            if let item = command["item"] as? Int, let line = lineItem.firstIndex(of: item) {
                 current = line
             }
         case "mark":
-            marks = Set(command["utterances"] as? [Int] ?? [])
+            marks = Set(command["items"] as? [Int] ?? [])
         default:
             return
         }
         needsDisplay = true
-    }
-
-    private func move(by steps: Int) {
-        guard steps != 0, !lines.isEmpty else { return }
-        let next = min(max(current + steps, 0), lines.count - 1)
-        if next != current {
-            current = next
-            needsDisplay = true
-        }
     }
 }
