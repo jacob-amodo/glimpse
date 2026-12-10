@@ -66,8 +66,24 @@ defmodule Glimpse.AgentLogTest do
         )
 
     assert AgentLog.parse(data) == [
-             %{"speaker" => "You", "text" => "Run the tests please"},
-             %{"speaker" => "Claude", "text" => "Running mix test."},
+             %{
+               "speaker" => "You",
+               "text" => "Run the tests please",
+               "runs" => [
+                 %{"text" => "Run the "},
+                 %{"text" => "tests", "style" => "bold"},
+                 %{"text" => " please"}
+               ]
+             },
+             %{
+               "speaker" => "Claude",
+               "text" => "Running mix test.",
+               "runs" => [
+                 %{"text" => "Running "},
+                 %{"text" => "mix test", "style" => "code"},
+                 %{"text" => "."}
+               ]
+             },
              %{"speaker" => "Bash", "text" => "Run tests", "tool" => true},
              %{"speaker" => "Edit", "text" => "x.ex", "tool" => true},
              %{"speaker" => nil, "text" => "get_message", "tool" => true}
@@ -83,6 +99,18 @@ defmodule Glimpse.AgentLogTest do
         ~s({"type":"user", broken\n)
 
     assert AgentLog.parse(data) == [%{"speaker" => "You", "text" => "Hello there"}]
+  end
+
+  test "relative links are expanded against the session's folder" do
+    entry = %{"cwd" => "/repo"}
+
+    data =
+      line(
+        assistant([%{"type" => "text", "text" => "See [x.ex](lib/x.ex:4) and plain text"}], entry)
+      )
+
+    assert [%{"text" => "See x.ex and plain text", "runs" => [_, link, _]}] = AgentLog.parse(data)
+    assert link == %{"text" => "x.ex", "style" => "link", "url" => "/repo/lib/x.ex:4"}
   end
 
   test "long text is cut" do

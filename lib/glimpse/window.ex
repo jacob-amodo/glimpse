@@ -13,7 +13,7 @@ defmodule Glimpse.Window do
 
   require Logger
 
-  alias Glimpse.{Inbox, Paths}
+  alias Glimpse.{Inbox, Links, Paths}
 
   @max_line 1_048_576
 
@@ -128,13 +128,19 @@ defmodule Glimpse.Window do
     # selected text: `{"event": "send", "text": ..., "items": [i, ...]}`, items
     # (e.g. paragraphs) from 0. "message" carries what the user typed, with
     # any selection: `{"event": "message", "text": ..., "selection": ...,
-    # "items": [...]}`. Both go to the inbox for Claude.
+    # "items": [...]}`. Both go to the inbox for Claude. "open" is a link the
+    # user clicked, `{"event": "open", "url": ...}`: it opens in a glimpse
+    # just below and right of this window.
     case JSON.decode(line) do
       {:ok, %{"event" => "send", "text" => text} = event} when is_binary(text) ->
         post(state, "selection", text, event)
 
       {:ok, %{"event" => "message", "text" => text} = event} when is_binary(text) ->
         post(state, "message", text, event)
+
+      {:ok, %{"event" => "open", "url" => url}} when is_binary(url) ->
+        %{"x" => x, "y" => y} = state.info.frame
+        Links.open(url, %{"x" => x + 40, "y" => y + 40})
 
       _other ->
         :ok

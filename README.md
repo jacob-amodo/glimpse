@@ -192,6 +192,14 @@ It opens at the newest line and follows the session while it runs: new
 lines appear at the bottom, and the text moves along with them if the newest
 line was showing. Actions are the transcript's.
 
+Prompts and replies are Markdown (`Glimpse.Markdown`): bold is brighter,
+code is monospaced as written, list items, table rows and code lines get a
+line each, and links are blue and underlined. Clicking a link opens it in a
+glimpse just below the window (`Glimpse.Links`): YouTube links and videos in
+the video glimpse, images in the image glimpse, web pages, HTML, PDF and SVG
+in the web glimpse. Relative links are resolved against the session's
+folder. Source files have no glimpse yet.
+
 ```bash
 glimpse open agent ~/.claude/projects/<project>/<session-id>.jsonl --title "This session"
 ```
@@ -387,6 +395,8 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/transcript.ex` | Transcript text to utterances: timestamps, dashes, speakers |
 | `lib/glimpse/kinds/agent.ex` | Agent glimpse: reads and follows a session file; transcript actions |
 | `lib/glimpse/agent_log.ex` | Claude Code session lines to utterances: prompts, replies, tool calls |
+| `lib/glimpse/markdown.ex` | Markdown to styled runs (bold, code, links), one line per block |
+| `lib/glimpse/links.ex` | Which glimpse opens a clicked link, and opening it |
 | `lib/glimpse/kinds/email.ex` | Email glimpse: reads the file; goto, find and unmark actions |
 | `lib/glimpse/email.ex` | Email text to subject, sender, date and paragraphs |
 | `lib/glimpse/text_nav.ex` | goto, find and unmark over a list of texts, shared by text glimpses |
