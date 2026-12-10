@@ -124,18 +124,17 @@ defmodule Glimpse.Window do
   end
 
   def handle_info({port, {:data, {:eol, line}}}, %{port: port} = state) do
-    # "closed" needs no action: the exit status follows. "send" carries text
-    # the user sent to Claude: `{"event": "send", "text": ..., "items": [i, ...]}`
-    # with items (e.g. paragraphs) from 0.
+    # "closed" needs no action: the exit status follows. "send" carries
+    # selected text: `{"event": "send", "text": ..., "items": [i, ...]}`, items
+    # (e.g. paragraphs) from 0. "message" carries what the user typed, with
+    # any selection: `{"event": "message", "text": ..., "selection": ...,
+    # "items": [...]}`. Both go to the inbox for Claude.
     case JSON.decode(line) do
       {:ok, %{"event" => "send", "text" => text} = event} when is_binary(text) ->
-        Inbox.post(%{
-          "window" => state.info.id,
-          "kind" => state.info.kind,
-          "title" => state.info.title,
-          "text" => text,
-          "items" => for(i <- Map.get(event, "items", []), is_integer(i), do: i + 1)
-        })
+        post(state, "selection", text, event)
+
+      {:ok, %{"event" => "message", "text" => text} = event} when is_binary(text) ->
+        post(state, "message", text, event)
 
       _other ->
         :ok
@@ -230,6 +229,21 @@ defmodule Glimpse.Window do
       nil ->
         :ok
     end
+  end
+
+  defp post(state, type, text, event) do
+    selection = event["selection"]
+
+    %{
+      "type" => type,
+      "window" => state.info.id,
+      "kind" => state.info.kind,
+      "title" => state.info.title,
+      "text" => text,
+      "items" => for(i <- Map.get(event, "items", []), is_integer(i), do: i + 1)
+    }
+    |> then(&if is_binary(selection), do: Map.put(&1, "selection", selection), else: &1)
+    |> Inbox.post()
   end
 
   defp schedule_follow,

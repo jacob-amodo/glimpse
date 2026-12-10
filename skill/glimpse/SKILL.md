@@ -115,11 +115,17 @@ to Claude. Whenever such a window is open, keep a background wait running:
 glimpse inbox --wait     # run in the background; exits when something arrives
 ```
 
-It prints a JSON list of entries: `text` (what they selected, as written),
-`window`, `kind`, `title`, `items` (paragraph or utterance numbers, from 1)
-and `sent_at`. When it returns, do what the user asked about that text (if
-they asked nothing, analyse it: what it says, what matters, what to do),
-then start the wait again. Stop waiting when you close the windows. Without
+It prints a JSON list of entries: `type`, `text`, `window`, `kind`, `title`,
+`items` (paragraph or utterance numbers, from 1) and `sent_at`.
+
+- `"type": "selection"`: lines the user selected and sent; `text` is them,
+  as written. Analyse them (what they say, what matters, what to do).
+- `"type": "message"`: the user typed `text` in the window's input line.
+  Treat it like a message in the chat and answer it; `selection`, if
+  present, is what they had selected, as context. In an agent window
+  following your session, your reply shows there.
+
+Then start the wait again. Stop waiting when you close the windows. Without
 `--wait`, `glimpse inbox` returns what is pending at once; read entries are
 not returned again.
 

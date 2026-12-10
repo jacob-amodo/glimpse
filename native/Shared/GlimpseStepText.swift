@@ -15,6 +15,13 @@
 // `{"event": "send", "text": "...", "items": [i, ...]}`, items from 0, text
 // as written (not upper case), items separated by a blank line.
 //
+// Typing: the last line is an input line with a cursor. Click it, type, and
+// Return sends the message to Claude as a `message` event:
+// `{"event": "message", "text": "...", "selection": "...", "items": [...]}`,
+// with the selected lines, if any, as context. Esc clears it and lets go of
+// the keyboard; up and down arrows scroll. With `echoPrefix` set, a sent
+// message is also added at the end ("You: ...").
+//
 // Commands (Glimpse.TextNav), indexes from 0:
 // `{"cmd": "goto", "item": i, "marks": [...]}` makes item i's first line the
 // current one; `{"cmd": "mark", "items": [...]}`. Marked items get a dot in
@@ -55,6 +62,12 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     private var drawnLines: [(line: Int, frame: NSRect)] = []
     /// When "Sent to Claude" stops showing.
     private var sentUntil: Date?
+    /// The message being typed, and the blinking cursor.
+    private var input = ""
+    private var cursorOn = true
+    private var blinkTimer: Timer?
+    /// Prefix for adding sent messages to the text; nil adds nothing.
+    var echoPrefix: String?
 
     /// A phrase of ten average words, to size views about ten words wide.
     private static let tenWords = "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN"
@@ -77,11 +90,11 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// About ten words wide; `visibleLines` lines tall.
+    /// About ten words wide; `visibleLines` lines tall, plus the input line.
     var naturalSize: NSSize {
         NSSize(
             width: Self.naturalWidth(size: currentFont.pointSize),
-            height: 2 * padding + currentLineHeight + CGFloat(visibleLines - 1) * earlierLineHeight
+            height: 2 * padding + 2 * currentLineHeight + CGFloat(visibleLines - 1) * earlierLineHeight
         )
     }
 
@@ -104,10 +117,12 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         wrapIfNeeded()
         drawnLines = []
         drawSentNotice()
+        drawInput()
         guard !lines.isEmpty else { return }
 
-        // Bottom-up: the current line, then earlier ones until the top edge.
-        var bottom = padding
+        // Bottom-up, above the input line: the current line, then earlier
+        // ones until the top edge.
+        var bottom = inputFrame.maxY
         draw(line: current, font: currentFont, color: .white, bottom: bottom, lineHeight: currentLineHeight)
         bottom += currentLineHeight
         var age = 1
@@ -230,10 +245,17 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func takesMouse(at point: NSPoint) -> Bool { textLine(at: point) != nil }
+    func takesMouse(at point: NSPoint) -> Bool {
+        inputFrame.insetBy(dx: -padding / 2, dy: 0).contains(point) || textLine(at: point) != nil
+    }
 
     override func mouseDown(with event: NSEvent) {
-        guard let line = textLine(at: convert(event.locationInWindow, from: nil)) else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        if inputFrame.insetBy(dx: -padding / 2, dy: 0).contains(point) {
+            focusInput()
+            return
+        }
+        guard let line = textLine(at: point) else { return }
         if event.clickCount >= 2 {
             let item = lineItem[line]
             selection = lineItem.firstIndex(of: item)!...lineItem.lastIndex(of: item)!
@@ -263,8 +285,16 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     }
 
     @objc private func sendSelection() {
-        guard let selection else { return }
-        // Lines of one item join with spaces; items are separated by a blank line.
+        guard let (text, items) = selectedText() else { return }
+        GlimpseHost.emit(["event": "send", "text": text, "items": items])
+        selection = nil
+        showSent()
+    }
+
+    /// The selected lines as written: lines of one item joined with spaces,
+    /// items separated by a blank line; and the items they belong to.
+    private func selectedText() -> (String, [Int])? {
+        guard let selection else { return nil }
         var parts: [(item: Int, lines: [String])] = []
         for line in selection where lineItem[line] >= 0 {
             if parts.last?.item == lineItem[line] {
@@ -273,16 +303,113 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
                 parts.append((lineItem[line], [lines[line]]))
             }
         }
-        guard !parts.isEmpty else { return }
-        GlimpseHost.emit([
-            "event": "send",
-            "text": parts.map { $0.lines.joined(separator: " ") }.joined(separator: "\n\n"),
-            "items": parts.map(\.item),
-        ])
-        self.selection = nil
+        guard !parts.isEmpty else { return nil }
+        return (parts.map { $0.lines.joined(separator: " ") }.joined(separator: "\n\n"), parts.map(\.item))
+    }
+
+    private func showSent() {
         sentUntil = Date().addingTimeInterval(1.5)
         needsDisplay = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.needsDisplay = true }
+    }
+
+    // MARK: - Typing
+
+    override var acceptsFirstResponder: Bool { true }
+
+    private var inputFrame: NSRect {
+        NSRect(x: padding, y: padding, width: bounds.width - 2 * padding, height: currentLineHeight)
+    }
+
+    private var typing: Bool { window?.isKeyWindow == true && window?.firstResponder === self }
+
+    /// Takes the keyboard: activates the helper and makes this window key.
+    private func focusInput() {
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+        window?.makeFirstResponder(self)
+        needsDisplay = true
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        cursorOn = true
+        blinkTimer?.invalidate()
+        blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.53, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.cursorOn.toggle()
+                self.setNeedsDisplay(self.inputFrame.insetBy(dx: -self.padding, dy: 0))
+            }
+        }
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        blinkTimer?.invalidate()
+        blinkTimer = nil
+        needsDisplay = true
+        return true
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        switch event.keyCode {
+        case 36, 76: sendMessage()  // Return, Enter
+        case 51: if !input.isEmpty { input.removeLast() }  // Delete
+        case 53:  // Esc
+            input = ""
+            window?.makeFirstResponder(nil)
+        case 126: move(by: -1)  // Up
+        case 125: move(by: 1)  // Down
+        default:
+            if flags.contains(.command) {
+                guard event.charactersIgnoringModifiers == "v",
+                      let pasted = NSPasteboard.general.string(forType: .string)
+                else { return super.keyDown(with: event) }
+                input += pasted.split(whereSeparator: \.isNewline).joined(separator: " ")
+            } else if let typed = event.characters, !typed.isEmpty,
+                      typed.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) {
+                input += typed
+            } else {
+                return
+            }
+        }
+        cursorOn = true
+        needsDisplay = true
+    }
+
+    private func sendMessage() {
+        let text = input.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return }
+        var event: [String: Any] = ["event": "message", "text": text]
+        if let (selected, items) = selectedText() {
+            event["selection"] = selected
+            event["items"] = items
+        }
+        GlimpseHost.emit(event)
+        input = ""
+        selection = nil
+        if let echoPrefix { append([echoPrefix + text]) }
+        showSent()
+    }
+
+    /// The typed text (its end, if it doesn't fit) and the cursor: white and
+    /// blinking while typing, faint otherwise.
+    private func drawInput() {
+        let frame = inputFrame
+        let room = frame.width - padding / 2
+        var shown = GlimpseFonts.titleText(input)
+        while !shown.isEmpty, measure(shown) > room { shown.removeFirst() }
+
+        let origin = NSPoint(x: frame.minX, y: frame.minY + (frame.height - Self.height(of: currentFont)) / 2)
+        (shown as NSString).draw(at: origin, withAttributes: [
+            .font: currentFont, .foregroundColor: NSColor(white: 0.9, alpha: 1),
+        ])
+        guard !typing || cursorOn else { return }
+        let width = max((currentFont.pointSize * 0.12).rounded(), 2)
+        let x = origin.x + measure(shown) + (shown.isEmpty ? 0 : width)
+        (typing ? NSColor.white : NSColor(white: 1, alpha: 0.3)).setFill()
+        NSRect(x: x, y: origin.y - currentFont.descender - 1, width: width, height: currentFont.capHeight + 2).fill()
     }
 
     @objc private func clearSelection() {

@@ -67,19 +67,34 @@ defmodule Glimpse.ProtocolTest do
                "params" => %{"mode" => "send", "title" => "Mail"}
              })
 
-    assert %{"ok" => true, "result" => [entry]} = call(%{"op" => "inbox", "wait_ms" => 2_000})
+    Process.sleep(200)
+
+    assert %{"ok" => true, "result" => [selection, message]} =
+             call(%{"op" => "inbox", "wait_ms" => 2_000})
 
     assert %{
+             "type" => "selection",
              "window" => ^id,
              "kind" => "fake",
              "title" => "Mail",
              "text" => "Selected lines",
              "items" => [1, 3]
-           } = entry
+           } = selection
 
-    assert call(%{"op" => "inbox_ack", "ids" => [entry["id"]]}) == %{
+    refute Map.has_key?(selection, "selection")
+
+    assert %{
+             "type" => "message",
+             "text" => "What does this mean?",
+             "selection" => "Selected lines",
+             "items" => [1]
+           } = message
+
+    ids = [selection["id"], message["id"]]
+
+    assert call(%{"op" => "inbox_ack", "ids" => ids}) == %{
              "ok" => true,
-             "result" => %{"acked" => 1}
+             "result" => %{"acked" => 2}
            }
 
     assert call(%{"op" => "inbox"}) == %{"ok" => true, "result" => []}

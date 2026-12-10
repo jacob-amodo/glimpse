@@ -4,6 +4,19 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-10: Text glimpses get an input line; typed messages go through the inbox
+
+> **User prompt**
+> Allow to send messages through those glimpses. The last line is now a cursor
+
+**Context:** The user wants to talk to Claude from the text glimpses (transcript, email, agent), with the bottom line as a text cursor.
+**Options considered:**
+- A native text field (`NSTextField`) at the bottom: full editing for free, but its look and font fight the drawn panel.
+- Drawing the input line in `GlimpseStepTextView` and handling keys there: matches the panel, simple editing only (type, delete, paste, Return, Esc).
+**Decision:** Drawn input line with a blinking cursor, in every step-text glimpse; clicking it activates the helper and takes the keyboard. Return sends a `message` event, with the current selection as context; the daemon posts it to the inbox with `"type": "message"` (selections now carry `"type": "selection"`). Agent windows echo the message as a `You` line, since the session records it only as tool output.
+**Why:** Same route to Claude as selections, so the background `glimpse inbox --wait` covers both. Decided by Claude.
+**Revisit if:** Longer messages need editing (cursor movement, multiple lines): then switch to a text field styled like the panel.
+
 ## 2026-12-10: The agent glimpse follows Claude Code session files through a follow callback
 
 > **User prompt**
