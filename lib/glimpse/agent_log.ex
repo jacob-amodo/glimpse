@@ -5,7 +5,9 @@ defmodule Glimpse.AgentLog do
 
   Kept: the user's prompts (speaker `"You"`), Claude's replies (`"Claude"`)
   and Claude's tool calls (speaker the tool's name, text a short summary such
-  as a Bash command's description or an edited file's name). Subagents write
+  as a Bash command's description or an edited file's name, and `"tool" =>
+  true` so the view can draw them quietly). Bookkeeping calls (task lists,
+  tool loading, stopping tasks) are left out. Subagents write
   their own files (`<session>/subagents/agent-*.jsonl`, every line a
   "sidechain"); there the brief and later messages from the main agent are
   `"Task"` and the subagent's replies `"Agent"`. Dropped: thinking, tool
@@ -14,10 +16,12 @@ defmodule Glimpse.AgentLog do
   code marks, and cut at #{2000} characters.
   """
 
-  @type utterance :: %{required(String.t()) => String.t() | nil}
+  @type utterance :: %{required(String.t()) => String.t() | nil | true}
 
   @max_chars 2000
   @summary_keys ~w(description file_path path notebook_path pattern query url command prompt skill subject title)
+  @bookkeeping ~w(update_plan wrap_up mark_chapter bind_pr ToolSearch TaskStop TodoWrite
+                  TaskCreate TaskUpdate TaskList TaskGet)
   @tagged_block ~r/<([a-z][a-z0-9_-]*)\b[^>]*>.*?<\/\1>/s
 
   @doc """
@@ -111,9 +115,13 @@ defmodule Glimpse.AgentLog do
        when is_binary(name) do
     tool = name |> String.split("__") |> List.last()
 
-    case summary(Map.get(block, "input")) do
-      "" -> [%{"speaker" => nil, "text" => tool}]
-      summary -> [%{"speaker" => tool, "text" => summary}]
+    if tool in @bookkeeping do
+      []
+    else
+      case summary(Map.get(block, "input")) do
+        "" -> [%{"speaker" => nil, "text" => tool, "tool" => true}]
+        summary -> [%{"speaker" => tool, "text" => summary, "tool" => true}]
+      end
     end
   end
 

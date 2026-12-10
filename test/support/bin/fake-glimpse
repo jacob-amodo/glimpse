@@ -20,6 +20,7 @@ case "$mode" in
   send)
     echo "$ready"
     echo '{"event":"send","text":"Selected lines","items":[0,2]}'
+    echo '{"event":"message","text":"What does this mean?","selection":"Selected lines","items":[0]}'
     while read -r line; do
       case "$line" in *'"close"'*) echo '{"event":"closed","by":"command"}'; exit 0 ;; esac
     done

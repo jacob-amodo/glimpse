@@ -58,14 +58,19 @@ defmodule Glimpse.AgentLogTest do
               "input" => %{"messageId" => "1"}
             }
           ])
+        ) <>
+        line(
+          assistant([
+            %{"type" => "tool_use", "name" => "mcp__ccd_turn__update_plan", "input" => %{}}
+          ])
         )
 
     assert AgentLog.parse(data) == [
              %{"speaker" => "You", "text" => "Run the tests please"},
              %{"speaker" => "Claude", "text" => "Running mix test."},
-             %{"speaker" => "Bash", "text" => "Run tests"},
-             %{"speaker" => "Edit", "text" => "x.ex"},
-             %{"speaker" => nil, "text" => "get_message"}
+             %{"speaker" => "Bash", "text" => "Run tests", "tool" => true},
+             %{"speaker" => "Edit", "text" => "x.ex", "tool" => true},
+             %{"speaker" => nil, "text" => "get_message", "tool" => true}
            ]
   end
 
@@ -120,7 +125,7 @@ defmodule Glimpse.AgentLogTest do
     assert AgentLog.parse(data) == [
              %{"speaker" => "Task", "text" => "Find the config"},
              %{"speaker" => "Agent", "text" => "Found it."},
-             %{"speaker" => "Read", "text" => "c.exs"}
+             %{"speaker" => "Read", "text" => "c.exs", "tool" => true}
            ]
   end
 end

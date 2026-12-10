@@ -9,7 +9,7 @@ defmodule Glimpse.Test.FakeGlimpse do
     * `"hang"` never reports ready
     * `"user_close"` reports ready, then closes as if the user chose Close
     * `"follow"` is `"ok"`, and `follow/1` sends it a `tick` command each time
-    * `"send"` reports ready, sends `{"event": "send", ...}` and waits
+    * `"send"` reports ready, sends a `send` and a `message` event and waits
   """
 
   @behaviour Glimpse

@@ -42,6 +42,12 @@ what was sent in an inbox until Claude reads it with `glimpse inbox`;
 in the background and answer as soon as the user sends. Dragging where there
 is no text still moves the window.
 
+The last line of an **agent** window is an **input line**: click it, type,
+and Return sends the message to Claude the same way, with any selected lines
+as context. Esc clears it; the up and down arrows scroll. The message also
+shows at once as a `YOU:` line, and Claude's answer follows as the session
+is written.
+
 | Name    | Shows | Arguments |
 | ------- | ----- | --------- |
 | `image` | One image file (PNG, JPEG, GIF, TIFF, BMP, HEIC, WebP), scaled to the window, aspect kept | `PATH` |
@@ -123,7 +129,7 @@ glimpse open video rtsp://camera.local:554/stream1 --title "Front door"
 A past transcript (a UTF-8 text file, one utterance per line) in a slightly
 translucent dark panel, about ten words wide and `--lines` tall (default 15).
 The bottom line is the current one, white at `--size` points (default 20);
-earlier lines are 80 % of that, grey, darker towards the top. Scrolling moves
+earlier lines are 88 % of that, light grey, darker towards the top. Scrolling moves
 whole lines: one per line height of trackpad travel, one per wheel notch.
 Text is in the title font, upper case. `Glimpse.Transcript` drops timestamps,
 leading dashes and bullets, and keeps `Name:` labels as speakers.
@@ -176,8 +182,9 @@ to a file first.
 
 A Claude Code session in the transcript glimpse's window: your prompts
 (`YOU:`), Claude's replies (`CLAUDE:`) and its tool calls (the tool's name,
-then a short summary such as `BASH: RUN TESTS` or `EDIT: WINDOW.EX`).
-Thinking and tool output are left out (`Glimpse.AgentLog`). A subagent
+then a short summary such as `BASH: RUN TESTS` or `EDIT: WINDOW.EX`, drawn
+small and dim so the conversation stands out). Thinking, tool output and
+bookkeeping calls (task lists, tool loading) are left out (`Glimpse.AgentLog`). A subagent
 writes its own file, `<session>/subagents/agent-<id>.jsonl`; open that to
 watch it (`TASK:` is its brief, `AGENT:` its replies). In the main session it
 shows as one `AGENT:` call.
