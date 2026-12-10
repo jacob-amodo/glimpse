@@ -98,4 +98,20 @@ defmodule Glimpse.WindowsTest do
     {:ok, %{id: id}} = Windows.open("fake", %{"mode" => "ok"})
     assert {:error, "fake: no action play"} = Windows.act(id, "play", %{})
   end
+
+  @tag :tmp_dir
+  test "a following glimpse is followed: its commands reach the helper", %{tmp_dir: dir} do
+    log = Path.join(dir, "commands.log")
+    System.put_env("FAKE_GLIMPSE_LOG", log)
+    Application.put_env(:glimpse, :follow_interval_ms, 20)
+
+    on_exit(fn ->
+      System.delete_env("FAKE_GLIMPSE_LOG")
+      Application.delete_env(:glimpse, :follow_interval_ms)
+    end)
+
+    {:ok, _info} = Windows.open("fake", %{"mode" => "follow"})
+    Process.sleep(200)
+    assert File.read!(log) =~ ~s({"cmd":"tick"})
+  end
 end

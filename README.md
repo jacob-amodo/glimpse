@@ -41,6 +41,7 @@ glimpse's actions with its usage.
 | `video` | A YouTube link, video file, http(s)/HLS URL or RTSP camera stream | `SOURCE [--audio MODE] [--volume V] [--loop] [--max-height H]` |
 | `transcript` | A past transcript, read line by line like a teleprompter | `PATH [--lines N] [--size PT]` |
 | `email` | One email: subject, sender and date on top, the body read line by line | `PATH [--lines N] [--size PT]` |
+| `agent` | A Claude Code session, read like a transcript and followed live | `PATH [--lines N] [--size PT]` |
 
 `image` is the basic tool and the template for the others (see
 [Adding a glimpse](#adding-a-glimpse)).
@@ -162,6 +163,23 @@ glimpse act email-2 goto --paragraph 12
 
 Claude gets the email with the Gmail connector (`get_message`) and saves it
 to a file first.
+
+### Agent glimpse
+
+A Claude Code session in the transcript glimpse's window: your prompts
+(`YOU:`), Claude's replies (`CLAUDE:`) and its tool calls (the tool's name,
+then a short summary such as `BASH: RUN TESTS` or `EDIT: WINDOW.EX`).
+Thinking and tool output are left out (`Glimpse.AgentLog`). A subagent
+writes its own file, `<session>/subagents/agent-<id>.jsonl`; open that to
+watch it (`TASK:` is its brief, `AGENT:` its replies). In the main session it
+shows as one `AGENT:` call.
+It opens at the newest line and follows the session while it runs: new
+lines appear at the bottom, and the text moves along with them if the newest
+line was showing. Actions are the transcript's.
+
+```bash
+glimpse open agent ~/.claude/projects/<project>/<session-id>.jsonl --title "This session"
+```
 
 ### Google Drive
 
@@ -349,6 +367,8 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/kinds/video.ex` | Video glimpse: metadata, classifies the source, audio options |
 | `lib/glimpse/kinds/transcript.ex` | Transcript glimpse: reads the file; goto, find and unmark actions |
 | `lib/glimpse/transcript.ex` | Transcript text to utterances: timestamps, dashes, speakers |
+| `lib/glimpse/kinds/agent.ex` | Agent glimpse: reads and follows a session file; transcript actions |
+| `lib/glimpse/agent_log.ex` | Claude Code session lines to utterances: prompts, replies, tool calls |
 | `lib/glimpse/kinds/email.ex` | Email glimpse: reads the file; goto, find and unmark actions |
 | `lib/glimpse/email.ex` | Email text to subject, sender, date and paragraphs |
 | `lib/glimpse/text_nav.ex` | goto, find and unmark over a list of texts, shared by text glimpses |
@@ -374,7 +394,7 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `native/VideoGlimpse/RtspVideo.swift` | RTSP through ffmpeg as JPEG frames |
 | `native/Shared/GlimpsePanel.swift` | Dark frosted, rounded panel for text glimpses |
 | `native/Shared/GlimpseStepText.swift` | Text read upwards: wrapping, line-step scrolling, fade, jumps and dots |
-| `native/TranscriptGlimpse/main.swift` | Transcript helper |
+| `native/TranscriptGlimpse/main.swift` | Transcript helper (also for agent sessions: starts at the end, appends) |
 | `native/EmailGlimpse/EmailView.swift` | Email helper: fixed header above the step text |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |

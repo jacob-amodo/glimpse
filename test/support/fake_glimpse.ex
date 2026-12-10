@@ -8,11 +8,12 @@ defmodule Glimpse.Test.FakeGlimpse do
     * `"crash"` exits 3 without output
     * `"hang"` never reports ready
     * `"user_close"` reports ready, then closes as if the user chose Close
+    * `"follow"` is `"ok"`, and `follow/1` sends it a `tick` command each time
   """
 
   @behaviour Glimpse
 
-  @modes ~w(ok error crash hang user_close)
+  @modes ~w(ok error crash hang user_close follow)
 
   @impl true
   def name, do: "fake"
@@ -32,6 +33,13 @@ defmodule Glimpse.Test.FakeGlimpse do
 
   @impl true
   def cli_switches, do: [delay: :float]
+
+  # In mode "follow", every call sends the helper a "tick" command.
+  @impl true
+  def follow(%{"mode" => "follow"} = content),
+    do: {:ok, Map.update(content, "ticks", 1, &(&1 + 1)), [%{"cmd" => "tick"}]}
+
+  def follow(content), do: {:ok, content, []}
 
   @impl true
   def validate(%{"mode" => mode} = params) when mode in @modes and map_size(params) == 1,

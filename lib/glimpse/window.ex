@@ -83,6 +83,7 @@ defmodule Glimpse.Window do
       }
 
       {:ok, _owner} = Registry.register(Glimpse.WindowRegistry, id, info)
+      if function_exported?(glimpse, :follow, 1), do: schedule_follow()
       {:ok, %{port: port, info: info, closing: nil, glimpse: glimpse, content: content}}
     else
       {:error, message, port} ->
@@ -125,6 +126,13 @@ defmodule Glimpse.Window do
   def handle_info({port, {:data, _line}}, %{port: port} = state) do
     # Events after "ready" ("closed") need no action: the exit status follows.
     {:noreply, state}
+  end
+
+  def handle_info(:follow, state) do
+    {:ok, content, commands} = state.glimpse.follow(state.content)
+    Enum.each(commands, &send_command(state.port, &1))
+    schedule_follow()
+    {:noreply, %{state | content: content}}
   end
 
   def handle_info(:close_timeout, state) do
@@ -204,6 +212,14 @@ defmodule Glimpse.Window do
         :ok
     end
   end
+
+  defp schedule_follow,
+    do:
+      Process.send_after(
+        self(),
+        :follow,
+        Application.get_env(:glimpse, :follow_interval_ms, 1_000)
+      )
 
   defp ready_timeout, do: Application.get_env(:glimpse, :ready_timeout_ms, 5_000)
   defp close_timeout, do: Application.get_env(:glimpse, :close_timeout_ms, 2_000)

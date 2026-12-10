@@ -5,7 +5,7 @@ mode=$(printf '%s' "$config" | sed -n 's/.*"mode":"\([a-z_]*\)".*/\1/p')
 ready='{"event":"ready","frame":{"x":10,"y":20,"width":300,"height":200}}'
 
 case "$mode" in
-  ok)
+  ok|follow)
     echo "$ready"
     while read -r line; do
       case "$line" in

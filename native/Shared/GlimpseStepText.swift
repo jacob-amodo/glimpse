@@ -17,13 +17,13 @@
 import AppKit
 
 final class GlimpseStepTextView: NSView {
-    /// Where reading starts: the first line alone at the bottom, or the
-    /// first lines filling the view.
-    enum Start { case firstLine, filled }
+    /// Where reading starts: the first line alone at the bottom, the first
+    /// lines filling the view, or the last line (the newest, when following).
+    enum Start { case firstLine, filled, last }
 
     let padding: CGFloat
 
-    private let items: [String]
+    private var items: [String]
     private let visibleLines: Int
     private let gapBetweenItems: Bool
     private var start: Start?
@@ -139,24 +139,43 @@ final class GlimpseStepTextView: NSView {
         let fraction = lines.isEmpty ? 0 : CGFloat(current) / CGFloat(lines.count)
         lines = []
         lineItem = []
-        for (index, item) in items.enumerated() {
-            if gapBetweenItems, index > 0 {
-                lines.append("")
-                lineItem.append(-1)
-            }
-            let wrapped = wrap(item, width: width)
-            lines += wrapped
-            lineItem += Array(repeating: index, count: wrapped.count)
-        }
+        wrapItems(from: 0, width: width)
         wrappedWidth = width
         guard !lines.isEmpty else { return }
         switch start {
         case .filled?: current = min(visibleLines - 1, lines.count - 1)
         case .firstLine?: current = 0
+        case .last?: current = lines.count - 1
         case nil: current = min(Int((fraction * CGFloat(lines.count)).rounded()), lines.count - 1)
         }
         start = nil
         current = textLine(from: current, step: -1)
+    }
+
+    /// Wraps `items[first...]` onto the end of `lines`.
+    private func wrapItems(from first: Int, width: CGFloat) {
+        for index in first..<items.count {
+            if gapBetweenItems, index > 0 {
+                lines.append("")
+                lineItem.append(-1)
+            }
+            let wrapped = wrap(items[index], width: width)
+            lines += wrapped
+            lineItem += Array(repeating: index, count: wrapped.count)
+        }
+    }
+
+    /// Adds items at the end. If the newest line was current, the new
+    /// newest line becomes current, so a followed transcript moves along.
+    func append(_ newItems: [String]) {
+        guard !newItems.isEmpty else { return }
+        let first = items.count
+        items += newItems.map(GlimpseFonts.titleText)
+        guard wrappedWidth > 0 else { return }  // wrapped when first drawn
+        let wasAtEnd = lines.isEmpty || current >= textLine(from: lines.count - 1, step: -1)
+        wrapItems(from: first, width: wrappedWidth)
+        if wasAtEnd, !lines.isEmpty { current = textLine(from: lines.count - 1, step: -1) }
+        needsDisplay = true
     }
 
     /// Greedy word wrap, measured in the current line's (larger) font so a

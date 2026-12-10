@@ -77,6 +77,18 @@ Each prints the utterance it jumped to (and the match numbers for `find`), so
 you can tell the user what is on screen. To find a topic rather than a word,
 read the file yourself and `goto` the utterance.
 
+## Claude Code sessions
+
+`glimpse open agent FILE` shows a Claude Code session and follows it live.
+Sessions are `~/.claude/projects/<project folder>/<session id>.jsonl`; the
+newest is `ls -t ~/.claude/projects/*/*.jsonl | head -1`, and your own is the
+one named after your session id. A subagent's session is
+`<session id>/subagents/agent-<id>.jsonl` next to it (newest:
+`ls -t ~/.claude/projects/*/*/subagents/*.jsonl | head -1`). Actions are as
+for transcripts. Session
+files hold everything said and run in that session: open only ones the user
+asks for.
+
 ## Email
 
 `glimpse open email FILE` shows one email. Get it with the Gmail connector
