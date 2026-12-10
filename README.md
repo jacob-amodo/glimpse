@@ -103,6 +103,34 @@ glimpse open video clip.mov --loop --audio off
 glimpse open video rtsp://camera.local:554/stream1 --title "Front door"
 ```
 
+### Google Drive
+
+The video and image glimpses take Google Drive links. Videos stream at any
+size; images are downloaded first.
+
+```bash
+glimpse drive login     # once: opens the browser to approve read-only Drive access
+glimpse open video "https://drive.google.com/file/d/ID/view"
+glimpse drive status    # {"signed_in":true,"email":"..."}
+glimpse drive logout    # revokes and deletes the stored token
+```
+
+Setup, once per machine:
+
+1. A Google Cloud OAuth client of type **Desktop app**, consent screen
+   **Internal**, Drive API enabled, scope
+   `https://www.googleapis.com/auth/drive.readonly`.
+2. Its id and secret in `.env` at the repo root (git-ignored):
+   `GOOGLE_CLIENT_ID=...` and `GOOGLE_CLIENT_SECRET=...`. The CLI and the
+   LaunchAgent find it through `GLIMPSE_ENV_FILE`.
+3. `scripts/install-service.sh`, then `glimpse drive login`.
+
+The refresh token is kept in the login Keychain (service `com.amodo.glimpse`).
+The daemon turns it into access tokens and runs a loopback proxy
+(`127.0.0.1`, a random port and a secret path) that adds the token to each
+request, so helpers stream Drive files like any URL and never see a token.
+Files whose owner turned off downloads can't be shown.
+
 ### Fonts
 
 Titles and subtitles in glimpses use **Draft Extended**
@@ -223,12 +251,18 @@ flowchart LR
         Windows -->|start_child| Sup["WindowSupervisor"]
         Sup --> W1["Window<br/>(one per window)"]
         Registry["WindowRegistry<br/>id → info"] -.- W1
+        Proxy["DriveProxy<br/>127.0.0.1 + secret"] --> Token["Google.Token<br/>access tokens"]
     end
+
+    Proxy -->|"HTTPS, range requests"| Drive[("Google Drive API")]
+    Token -.->|"refresh token"| Keychain[("login Keychain")]
+    CLI -->|"drive login<br/>(browser, PKCE)"| Keychain
 
     CLI -->|"kinds, find<br/>(no daemon)"| Catalog["Catalog<br/>name, description, tags"]
     Catalog -->|reads| Kinds
 
     W1 <-->|"port: JSON lines<br/>stdin / stdout"| Helper["image-glimpse, web-glimpse, video-glimpse<br/>(Swift: GlimpseHost + ImageGlimpse / WebGlimpse / VideoGlimpse)"]
+    Helper -->|"Drive videos"| Proxy
     User((User)) -->|right-click Close, drag| Helper
 ```
 
@@ -254,7 +288,15 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/kinds/web.ex` | Web glimpse: metadata, validates the URL and CSS |
 | `lib/glimpse/kinds/video.ex` | Video glimpse: metadata, classifies the source, audio options |
 | `lib/glimpse/catalog.ex` | `kinds` and `find`: metadata and word search |
-| `lib/glimpse/paths.ex` | Socket, helper and external tool (ffmpeg, yt-dlp) locations |
+| `lib/glimpse/paths.ex` | Socket, helper, tool (ffmpeg, yt-dlp), `.env` and Drive cache locations |
+| `lib/glimpse/google/login.ex` | `glimpse drive login`: browser sign-in, loopback redirect, PKCE |
+| `lib/glimpse/google/oauth.ex` | Google OAuth: client from `.env`, sign-in URL, code and refresh grants |
+| `lib/glimpse/google/token.ex` | Access tokens from the stored refresh token, cached in the daemon |
+| `lib/glimpse/google/drive.ex` | Drive API: links to ids, metadata, image downloads |
+| `lib/glimpse/google/drive_proxy.ex` | Loopback proxy that streams Drive files to helpers |
+| `lib/glimpse/secrets.ex`, `secrets/keychain.ex` | Secret store; the login Keychain via `security` |
+| `lib/glimpse/env_file.ex` | Reads `.env` keys without exposing values |
+| `lib/glimpse/http.ex` | HTTPS through `:httpc` with verified TLS |
 | `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers |
 | `native/Shared/GlimpseHost.swift` | Window shell shared by every helper |
 | `native/Shared/GlimpseFonts.swift` | House fonts: loads the title font for every helper |
