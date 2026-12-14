@@ -151,6 +151,18 @@ dark 3D map, buildings as blocks; `--pitch` (0-80), `--heading`,
 Use a city or postcode with building names ("Dearing House, Sheffield").
 The caption at the bottom says "NOT FOUND" if a place isn't found.
 
+## Code and text in Neovim
+
+`glimpse open vim FILE [--line N]` opens Neovim (the user's own config) on a
+file or folder; the user can type in it. Drive it on its id:
+
+- `keys "ciwnew<Esc>"`: type keys (Vim notation); `cmd "w"`: an Ex command
+- `goto --line N`, `edit FILE`
+
+Each prints the window's `socket`. Read with
+`nvim --server SOCKET --remote-expr EXPR`, e.g. `join(getline(1, '$'), "\n")`
+or `line('.')`. Use it to walk the user through code, or to edit with them.
+
 ## Google Drive images and videos
 
 Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:

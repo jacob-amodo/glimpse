@@ -228,6 +228,26 @@ cycle or drive). `highlight` draws the building at a place as a translucent blue
 block (outline and height from OpenStreetMap). MapKit does not let street
 names be hidden.
 
+### Vim glimpse
+
+Neovim itself, with the user's own config, in a borderless window on the
+dark panel. The user clicks in it and types as in any terminal; Claude
+drives it too. `:q` closes the window; closing the window discards unsaved
+changes.
+
+```bash
+glimpse open vim lib/glimpse.ex --line 40 [--font-size 14]
+glimpse act vim-1 keys "ggdd"            # Vim key notation: <Esc>, <CR>, <C-w>
+glimpse act vim-1 cmd "set number"       # any Ex command; errors show in Neovim
+glimpse act vim-1 goto --line 120
+glimpse act vim-1 edit README.md
+nvim --server SOCKET --remote-expr 'join(getline(1, "$"), "\n")'   # read it
+```
+
+Every action prints the window's Neovim socket. The helper runs
+`nvim --embed` and draws Neovim's screen itself from its UI protocol
+(MessagePack-RPC, line grids), so there is no terminal emulator in between.
+
 ### Google Drive
 
 The video and image glimpses take Google Drive links. Videos stream at any
@@ -419,6 +439,7 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/transcript.ex` | Transcript text to utterances: timestamps, dashes, speakers |
 | `lib/glimpse/kinds/agent.ex` | Agent glimpse: reads and follows a session file; transcript actions |
 | `lib/glimpse/agent_log.ex` | Claude Code session lines to utterances: prompts, replies, tool calls |
+| `lib/glimpse/kinds/vim.ex` | Vim glimpse: file, line, Neovim and its socket; keys, cmd, goto, edit |
 | `lib/glimpse/kinds/map.ex` | Map glimpse: place or coordinates, camera; fly, view, orbit, pin, route, highlight, clear |
 | `lib/glimpse/markdown.ex` | Markdown to styled runs (bold, code, links), one line per block |
 | `lib/glimpse/links.ex` | Which glimpse opens a clicked link, and opening it |
@@ -450,6 +471,10 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `native/TranscriptGlimpse/main.swift` | Transcript helper (also for agent sessions: starts at the end, appends) |
 | `native/MapGlimpse/MapStage.swift` | Map helper: MapKit map, camera, orbit, pins, routes, outlines |
 | `native/MapGlimpse/MapParts.swift` | Map helper: caption, pin view, OpenStreetMap search and building outlines |
+| `native/VimGlimpse/Nvim.swift` | Vim helper: `nvim --embed` and its MessagePack-RPC channel |
+| `native/VimGlimpse/MsgPack.swift` | Vim helper: MessagePack encoding and stream decoding |
+| `native/VimGlimpse/VimScreen.swift` | Vim helper: Neovim's screen from `redraw` events (grid, highlights, cursor) |
+| `native/VimGlimpse/VimView.swift` | Vim helper: draws the screen; keys, clicks and scrolling to Neovim |
 | `native/EmailGlimpse/EmailView.swift` | Email helper: fixed header above the step text |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |
