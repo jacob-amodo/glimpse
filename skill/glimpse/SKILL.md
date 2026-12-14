@@ -129,6 +129,21 @@ Then start the wait again. Stop waiting when you close the windows. Without
 `--wait`, `glimpse inbox` returns what is pending at once; read entries are
 not returned again.
 
+## Maps
+
+`glimpse open map PLACE` shows a place (name, address or `"LAT,LON"`) on a
+dark 3D map, buildings as blocks; `--pitch` (0-80), `--heading`,
+`--distance` (metres), `--orbit`. Then, on its id:
+
+- `fly PLACE [--distance M ...]`, `view --heading 90`, `orbit [--speed 8 | --stop]`
+- `pin PLACE [--label TEXT]`, `highlight PLACE` (the building there turns blue)
+- `route --from A --to B [--via "C; D"] [--by walk|cycle|drive]`: real directions;
+  `route --path "LAT,LON; LAT,LON; ..."`: a line you choose.
+- `clear` removes pins, routes and highlights.
+
+Use a city or postcode with building names ("Dearing House, Sheffield").
+The caption at the bottom says "NOT FOUND" if a place isn't found.
+
 ## Google Drive images and videos
 
 Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:
@@ -153,7 +168,7 @@ or `source: PATH` for an image); open that path.
 ## Managing windows
 
 You manage the windows; the user can also close one from its right-click menu
-(and drag it to move it).
+(and drag it, or right-drag it, to move it).
 
 - Give each window a short `--title`, so `list` tells you what is on screen.
 - Before opening, `list` and close windows that are no longer relevant, or
