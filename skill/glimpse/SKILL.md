@@ -1,6 +1,6 @@
 ---
 name: glimpse
-description: Show things to the user in borderless desktop windows on their Mac, and manage those windows. Use whenever showing an image or web page would help - a generated or downloaded image, a plot or chart saved to a file, a screenshot, a render, a photo the user mentions, a website or HTML report (optionally restyled with custom CSS), a video (YouTube link, video file, stream or RTSP camera), an image or video in the user's Google Drive - or when the user asks to display, show, pop up, put on screen, list or close a glimpse (a display window). Not for images the user already has open.
+description: Show, don't tell. Use whenever an answer has a visual form, instead of describing it in text: a place, address, route or building (3D map); an image, plot, chart, screenshot or render; a diagram or HTML page you make; a website, PDF or SVG; a video, YouTube link or camera; a meeting transcript, an email or a Claude Code session to read along; an image or video in Google Drive. Also when the user asks to display, show, pop up, put on screen, list or close a glimpse (a display window). Not for things the user already has open.
 ---
 
 # glimpse
@@ -8,6 +8,13 @@ description: Show things to the user in borderless desktop windows on their Mac,
 `glimpse` opens glimpses: native, borderless windows that the user sees on their
 desktop. A background daemon keeps track of them. Every command prints one
 line of JSON; exit status 1 means `{"error": "..."}`.
+
+**Show, don't tell.** The user prefers seeing to reading. When something you
+are explaining has a visual form, open a glimpse and keep your text to a line
+about what it shows. If nothing visual exists yet, make it: plot data to a PNG,
+write an HTML or SVG page (a diagram, a comparison, a dashboard) to your
+scratch folder and open it with the web glimpse, or put a place or route on
+a map.
 
 ## Pick a glimpse
 
