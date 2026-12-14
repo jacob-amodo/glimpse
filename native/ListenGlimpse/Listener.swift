@@ -12,8 +12,10 @@ struct ListenError: LocalizedError {
 /// Used from the main thread: `onText` is called there.
 final class Listener {
     /// Text heard so far for the current phrase (`final` false, revised as
-    /// more is heard), then the phrase as finished (`final` true).
-    var onText: (_ text: String, _ final: Bool) -> Void = { _, _ in }
+    /// more is heard), then the phrase as finished (`final` true), with its
+    /// voice print if there was enough voice to tell.
+    var onText: (_ text: String, _ final: Bool, _ voice: VoicePrint?) -> Void = { _, _, _ in }
+    private var track: VoiceTrack?
 
     private let engine = AVAudioEngine()
     private var analyzer: SpeechAnalyzer?
@@ -40,6 +42,8 @@ final class Listener {
             throw ListenError("The speech model has no audio format to listen in.")
         }
 
+        let track = VoiceTrack(sampleRate: format.sampleRate)
+        self.track = track
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         self.analyzer = analyzer
         let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
@@ -48,7 +52,9 @@ final class Listener {
             do {
                 for try await result in transcriber.results {
                     let text = String(result.text.characters)
-                    DispatchQueue.main.async { self?.onText(text, result.isFinal) }
+                    let voice = result.isFinal
+                        ? track.print(from: result.range.start.seconds, to: result.range.end.seconds) : nil
+                    DispatchQueue.main.async { self?.onText(text, result.isFinal, voice) }
                 }
             } catch {}
         }
@@ -78,10 +84,12 @@ final class Listener {
             throw ListenError("Can't convert the microphone's audio for the speech model.")
         }
         let input = self.input
+        let track = self.track
         node.removeTap(onBus: 0)
         try node.__installTap(onBus: 0, bufferSize: 4096, format: micFormat, error: ()) { buffer, _ in
             guard let converted = Self.convert(buffer, with: converter, to: format) else { return }
             input?.yield(AnalyzerInput(buffer: converted))
+            track?.add(converted)
         }
         engine.prepare()
         try engine.start()

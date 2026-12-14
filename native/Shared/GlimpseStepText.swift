@@ -307,19 +307,33 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     /// transcribed). Moves along with it if its last line was current.
     func replaceLast(runs: [GlimpseRun]) {
         guard !items.isEmpty else { return append(runs: [runs]) }
-        let index = items.count - 1
-        items[index] = runs
-        quiet.remove(index)
+        replace([items.count - 1: runs])
+    }
+
+    /// Replaces items by index (relabelling them, say), keeping the current
+    /// line in place, or at the end if it was there.
+    func replace(_ changes: [Int: [GlimpseRun]]) {
+        let changes = changes.filter { items.indices.contains($0.key) }
+        guard let first = changes.keys.min() else { return }
+        for (index, runs) in changes {
+            items[index] = runs
+            quiet.remove(index)
+        }
         guard wrappedWidth > 0 else { return }
         let wasAtEnd = lines.isEmpty || current >= textLine(from: lines.count - 1, step: -1)
+        let currentItem = lines.indices.contains(current) ? lineItem[current] : -1
         // wrapItems adds the gap before the item again.
-        let gap = gapBetweenItems && index > 0 ? 1 : 0
-        let keep = (lineItem.firstIndex(of: index) ?? lines.count) - gap
+        let gap = gapBetweenItems && first > 0 ? 1 : 0
+        let keep = (lineItem.firstIndex(of: first) ?? lines.count) - gap
         lines.removeSubrange(keep...)
         lineRuns.removeSubrange(keep...)
         lineItem.removeSubrange(keep...)
-        wrapItems(from: index, width: wrappedWidth)
-        if wasAtEnd, !lines.isEmpty { current = textLine(from: lines.count - 1, step: -1) }
+        wrapItems(from: first, width: wrappedWidth)
+        if wasAtEnd, !lines.isEmpty {
+            current = textLine(from: lines.count - 1, step: -1)
+        } else if currentItem >= first, let line = lineItem.firstIndex(of: currentItem) {
+            current = line
+        }
         current = min(current, max(lines.count - 1, 0))
         selection = nil
         anchor = nil

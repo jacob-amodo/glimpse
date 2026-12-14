@@ -253,16 +253,28 @@ Every action prints the window's Neovim socket. The helper runs
 The microphone, transcribed live by the Mac's own on-device speech model
 (the Speech framework's `SpeechAnalyzer`; no audio leaves the Mac), read
 like the transcript glimpse: the phrase being spoken is the bottom line,
-revised as it is heard; finished phrases move up and fade.
+revised as it is heard; finished phrases move up and fade, labelled by
+speaker.
 
 ```bash
-glimpse open listen [--locale en-GB] [--save /abs/said.txt] [--lines 8 --size 24]
-glimpse act listen-1 pause               # microphone off
+glimpse open listen [--locale en-GB] [--save /abs/said.txt] [--speakers 4] [--lines 8 --size 24]
+glimpse act listen-1 name Joe --speaker 2       # relabels Speaker 2, past and future
+glimpse act listen-1 merge --speaker 3 --into 1 # Speaker 3 was Speaker 1's voice
+glimpse act listen-1 pause                      # microphone off
 glimpse act listen-1 resume
 ```
 
-`--save` appends each finished phrase to a file as `[HH:MM:SS] text`, which
-Claude reads (and the transcript glimpse opens). The first time, macOS asks
+Speakers are told apart by voice, with no model: every 10 ms of audio gets a
+pitch (autocorrelation) and a timbre (12 mel-frequency cepstral
+coefficients); each finished phrase's voiced frames average into a voice
+print, which joins the nearest known speaker or starts a new one (at most
+`--speakers`; 1 turns labels off). On macOS's own voices it attributed 24 of
+24 phrases to 4 voices; in a room, similar voices can merge and one voice
+can split, which `name` and `merge` fix as Claude learns who is who.
+
+`--save` keeps each finished phrase in a file as `[HH:MM:SS] Speaker: text`
+(rewritten on `name` and `merge`), which Claude reads (and the transcript
+glimpse opens). The first time, macOS asks
 to allow the microphone for `listen-glimpse`, and may download the model for
 the language. The helper re-launches itself disclaiming responsibility, so
 macOS asks for the helper (its embedded `Info.plist`) rather than for the
@@ -496,8 +508,9 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `native/VimGlimpse/VimScreen.swift` | Vim helper: Neovim's screen from `redraw` events (grid, highlights, cursor) |
 | `native/VimGlimpse/VimView.swift` | Vim helper: draws the screen; keys, clicks and scrolling to Neovim |
 | `native/ListenGlimpse/Listener.swift` | Listen helper: microphone into `SpeechAnalyzer`, phrases out |
+| `native/ListenGlimpse/Speakers.swift` | Listen helper: voice prints (pitch, MFCCs) and online speaker clustering |
 | `native/ListenGlimpse/Disclaim.swift` | Listen helper: re-launches itself to own its microphone permission |
-| `native/ListenGlimpse/main.swift` | Listen helper: phrases into the step text; saves finished ones |
+| `native/ListenGlimpse/main.swift` | Listen helper: phrases into the step text, labelled; saves and relabels them |
 | `native/EmailGlimpse/EmailView.swift` | Email helper: fixed header above the step text |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |

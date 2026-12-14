@@ -16,7 +16,19 @@ entries there if one is created, and link it from the README.
 - Whisper or another local model: better on some accents, but a large dependency and not "the Mac's AI".
 **Decision:** `SpeechAnalyzer` with the progressive preset; volatile text replaces the bottom line, final phrases append (and go to `--save`). For permission, the helper embeds an `Info.plist` (the Swift compiler task now links a helper folder's `Info.plist` into `__TEXT,__info_plist`) and re-launches itself with `responsibility_spawnattrs_setdisclaim`, so macOS asks for the microphone on behalf of `listen-glimpse` rather than the daemon (beam.smp, which has no usage description).
 **Why:** On-device, no dependency, live revisions read naturally. The disclaim call is private API but the standard way for command-line helpers to own their TCC prompts. Decided by Claude.
-**Revisit if:** Apple breaks the disclaim call, speaker labels are wanted (needs diarisation), or transcription quality disappoints.
+**Revisit if:** Apple breaks the disclaim call, or transcription quality disappoints.
+
+Speakers, added after:
+
+> **User prompt**
+> Excellent. Can you isolate different speakers? (using frequency/pitch, etc)
+> Use the knowledge from the meeting to know who is who
+> Adjustable on the go by Claude
+
+**Options considered:** Apple's Speech framework has no diarisation; a neural speaker-embedding model (pyannote, ECAPA) is accurate but a large dependency outside the swiftc-only build; hand-made voice prints (median pitch plus mean MFCCs per phrase) with online nearest-centroid clustering are small and run in the helper.
+**Decision:** Hand-made voice prints, threshold 5.5 set from macOS voices (same voice 1.3 to 4.6 apart, different 6.6 to 15; 24 of 24 phrases right). Names come from Claude, not audio: `name` and `merge` actions relabel the view and rewrite the saved file, so Claude fixes labels as the conversation reveals who is who.
+**Why:** No dependency; errors are correctable live. Decided by Claude.
+**Revisit if:** Real rooms merge or split voices often; then a speaker-embedding model is worth its size.
 
 ## 2026-12-14: Vim glimpse draws Neovim's UI protocol itself
 
