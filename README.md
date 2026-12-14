@@ -248,6 +248,26 @@ Every action prints the window's Neovim socket. The helper runs
 `nvim --embed` and draws Neovim's screen itself from its UI protocol
 (MessagePack-RPC, line grids), so there is no terminal emulator in between.
 
+### Listen glimpse
+
+The microphone, transcribed live by the Mac's own on-device speech model
+(the Speech framework's `SpeechAnalyzer`; no audio leaves the Mac), read
+like the transcript glimpse: the phrase being spoken is the bottom line,
+revised as it is heard; finished phrases move up and fade.
+
+```bash
+glimpse open listen [--locale en-GB] [--save /abs/said.txt] [--lines 8 --size 24]
+glimpse act listen-1 pause               # microphone off
+glimpse act listen-1 resume
+```
+
+`--save` appends each finished phrase to a file as `[HH:MM:SS] text`, which
+Claude reads (and the transcript glimpse opens). The first time, macOS asks
+to allow the microphone for `listen-glimpse`, and may download the model for
+the language. The helper re-launches itself disclaiming responsibility, so
+macOS asks for the helper (its embedded `Info.plist`) rather than for the
+daemon.
+
 ### Google Drive
 
 The video and image glimpses take Google Drive links. Videos stream at any
@@ -456,7 +476,7 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `lib/glimpse/secrets.ex`, `secrets/keychain.ex` | Secret store; the login Keychain via `security` |
 | `lib/glimpse/env_file.ex` | Reads `.env` keys without exposing values |
 | `lib/glimpse/http.ex` | HTTPS through `:httpc` with verified TLS |
-| `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers |
+| `lib/mix/tasks/compile.swift.ex` | Mix compiler for the Swift helpers (embeds a helper's `Info.plist`) |
 | `native/Shared/GlimpseHost.swift` | Window shell shared by every helper |
 | `native/Shared/GlimpseFonts.swift` | House fonts: loads the title font for every helper |
 | `native/Shared/GlimpseLoadingOverlay.swift` | Blinking LOADING overlay, or a steady message |
@@ -475,6 +495,9 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `native/VimGlimpse/MsgPack.swift` | Vim helper: MessagePack encoding and stream decoding |
 | `native/VimGlimpse/VimScreen.swift` | Vim helper: Neovim's screen from `redraw` events (grid, highlights, cursor) |
 | `native/VimGlimpse/VimView.swift` | Vim helper: draws the screen; keys, clicks and scrolling to Neovim |
+| `native/ListenGlimpse/Listener.swift` | Listen helper: microphone into `SpeechAnalyzer`, phrases out |
+| `native/ListenGlimpse/Disclaim.swift` | Listen helper: re-launches itself to own its microphone permission |
+| `native/ListenGlimpse/main.swift` | Listen helper: phrases into the step text; saves finished ones |
 | `native/EmailGlimpse/EmailView.swift` | Email helper: fixed header above the step text |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |

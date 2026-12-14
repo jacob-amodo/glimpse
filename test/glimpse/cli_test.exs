@@ -71,6 +71,7 @@ defmodule Glimpse.CLITest do
                "email",
                "fake",
                "image",
+               "listen",
                "map",
                "transcript",
                "video",
@@ -133,7 +134,7 @@ defmodule Glimpse.CLITest do
       assert {0, out} = CLI.run(~w(find photo))
       assert [%{"name" => "image", "tags" => [_ | _]}] = JSON.decode!(out)
       assert {0, out} = CLI.run(~w(kinds))
-      assert length(JSON.decode!(out)) == 9
+      assert length(JSON.decode!(out)) == 10
     end
 
     test "help needs no daemon and exits 0" do

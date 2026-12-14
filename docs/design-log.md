@@ -4,6 +4,20 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-14: Listen glimpse on SpeechAnalyzer; the helper owns its microphone permission
+
+> **User prompt**
+> Do something different. A microphone transcript on the mac's AI
+
+**Context:** Live captions of the microphone, transcribed on the Mac, in a glimpse.
+**Options considered:**
+- `SFSpeechRecognizer`: older API, on-device only for some languages, one-minute sessions.
+- `SpeechAnalyzer` + `SpeechTranscriber` (macOS 26+): Apple's on-device long-form model, progressive (volatile then final) results, downloadable per language.
+- Whisper or another local model: better on some accents, but a large dependency and not "the Mac's AI".
+**Decision:** `SpeechAnalyzer` with the progressive preset; volatile text replaces the bottom line, final phrases append (and go to `--save`). For permission, the helper embeds an `Info.plist` (the Swift compiler task now links a helper folder's `Info.plist` into `__TEXT,__info_plist`) and re-launches itself with `responsibility_spawnattrs_setdisclaim`, so macOS asks for the microphone on behalf of `listen-glimpse` rather than the daemon (beam.smp, which has no usage description).
+**Why:** On-device, no dependency, live revisions read naturally. The disclaim call is private API but the standard way for command-line helpers to own their TCC prompts. Decided by Claude.
+**Revisit if:** Apple breaks the disclaim call, speaker labels are wanted (needs diarisation), or transcription quality disappoints.
+
 ## 2026-12-14: Vim glimpse draws Neovim's UI protocol itself
 
 > **User prompt**

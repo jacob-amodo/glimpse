@@ -303,6 +303,29 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         needsDisplay = true
     }
 
+    /// Replaces the last item, for text revised as it arrives (speech being
+    /// transcribed). Moves along with it if its last line was current.
+    func replaceLast(runs: [GlimpseRun]) {
+        guard !items.isEmpty else { return append(runs: [runs]) }
+        let index = items.count - 1
+        items[index] = runs
+        quiet.remove(index)
+        guard wrappedWidth > 0 else { return }
+        let wasAtEnd = lines.isEmpty || current >= textLine(from: lines.count - 1, step: -1)
+        // wrapItems adds the gap before the item again.
+        let gap = gapBetweenItems && index > 0 ? 1 : 0
+        let keep = (lineItem.firstIndex(of: index) ?? lines.count) - gap
+        lines.removeSubrange(keep...)
+        lineRuns.removeSubrange(keep...)
+        lineItem.removeSubrange(keep...)
+        wrapItems(from: index, width: wrappedWidth)
+        if wasAtEnd, !lines.isEmpty { current = textLine(from: lines.count - 1, step: -1) }
+        current = min(current, max(lines.count - 1, 0))
+        selection = nil
+        anchor = nil
+        needsDisplay = true
+    }
+
     /// Greedy word wrap, measured in `font` (the current line's, the larger,
     /// for normal items) so a line fits whichever size it is drawn at. "\n"
     /// ends a line; a word wider than the line gets a line of its own.
