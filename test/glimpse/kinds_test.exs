@@ -20,6 +20,7 @@ defmodule Glimpse.KindsTest do
              Glimpse.Kinds.Map,
              Glimpse.Kinds.Transcript,
              Glimpse.Kinds.Video,
+             Glimpse.Kinds.Vim,
              Glimpse.Kinds.Web
            ]
   end

@@ -4,6 +4,19 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-14: Vim glimpse draws Neovim's UI protocol itself
+
+> **User prompt**
+> Can we have a vim glimpse for text? (literally nvim in a borderless console that Claude can also control.
+
+**Context:** Neovim in a glimpse window, with the user's config, that both the user and Claude can drive.
+**Options considered:**
+- A terminal emulator view (SwiftTerm) running `nvim` in a pty: exact terminal rendering, but a large third-party dependency the swiftc-only helper build can't take as a package, and Claude would control it through keystrokes only.
+- `nvim --embed` with our own renderer of its UI protocol (as Neovim GUIs do): a small MessagePack codec and grid renderer, house look (frosted panel shows through the default background), API control of the same instance.
+**Decision:** `nvim --embed --listen SOCKET`, drawn by the helper from `ext_linegrid` redraw events. Actions go to the helper (`nvim_input`, `nvim_command`); every result carries the socket, so Claude reads state with `nvim --server SOCKET --remote-expr`, keeping `act` free of I/O. Non-ASCII cells are drawn one by one so fallback-font glyphs keep the grid aligned. Left-drag goes to Neovim (mouse), right-drag moves the window.
+**Why:** No dependency, the house look, and full API control. Decided by Claude.
+**Revisit if:** Terminal features beyond Neovim are wanted (a shell glimpse), or rendering speed suffers on big screens.
+
 ## 2026-12-10: Map glimpse on MapKit; right-drag moves windows
 
 > **User prompt**
