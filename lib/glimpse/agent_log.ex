@@ -10,13 +10,20 @@ defmodule Glimpse.AgentLog do
   tool loading, stopping tasks) are left out. Subagents write
   their own files (`<session>/subagents/agent-*.jsonl`, every line a
   "sidechain"); there the brief and later messages from the main agent are
-  `"Task"` and the subagent's replies `"Agent"`. Dropped: thinking, tool
+  `"Task"` and the subagent's replies `"Agent"`.
+
+  Prompts and replies are Markdown: their `"text"` is the plain text (blocks
+  separated by `"\n"`) and, when there is any markup, `"runs"` holds it
+  styled (`Glimpse.Markdown`), with relative links expanded against the
+  session's working folder. Dropped: thinking, tool
   results, meta lines, compaction summaries, bookkeeping lines, and tagged
   blocks in prompts such as `<system-reminder>`. Text is put on one line, without Markdown emphasis or
   code marks, and cut at #{2000} characters.
   """
 
-  @type utterance :: %{required(String.t()) => String.t() | nil | true}
+  alias Glimpse.Markdown
+
+  @type utterance :: %{required(String.t()) => String.t() | nil | true | [Glimpse.Markdown.run()]}
 
   @max_chars 2000
   @summary_keys ~w(description file_path path notebook_path pattern query url command prompt skill subject title)
@@ -77,10 +84,10 @@ defmodule Glimpse.AgentLog do
   def utterances(%{"isCompactSummary" => true}), do: []
 
   def utterances(%{"type" => "user", "message" => %{"content" => content}} = entry),
-    do: content |> blocks() |> Enum.flat_map(&user_block(&1, speakers(entry)))
+    do: content |> blocks() |> Enum.flat_map(&user_block(&1, speakers(entry), cwd(entry)))
 
   def utterances(%{"type" => "assistant", "message" => %{"content" => content}} = entry),
-    do: content |> blocks() |> Enum.flat_map(&assistant_block(&1, speakers(entry)))
+    do: content |> blocks() |> Enum.flat_map(&assistant_block(&1, speakers(entry), cwd(entry)))
 
   def utterances(_entry), do: []
 
@@ -89,29 +96,24 @@ defmodule Glimpse.AgentLog do
   defp speakers(%{"isSidechain" => true}), do: {"Task", "Agent"}
   defp speakers(_entry), do: {"You", "Claude"}
 
+  defp cwd(%{"cwd" => cwd}) when is_binary(cwd), do: cwd
+  defp cwd(_entry), do: nil
+
   defp blocks(text) when is_binary(text), do: [%{"type" => "text", "text" => text}]
   defp blocks(list) when is_list(list), do: Enum.filter(list, &is_map/1)
   defp blocks(_other), do: []
 
-  defp user_block(%{"type" => "text", "text" => text}, {prompter, _answerer})
-       when is_binary(text) do
-    case text |> String.replace(@tagged_block, " ") |> clean() do
-      "" -> []
-      cleaned -> [%{"speaker" => prompter, "text" => cleaned}]
-    end
-  end
+  defp user_block(%{"type" => "text", "text" => text}, {prompter, _answerer}, cwd)
+       when is_binary(text),
+       do: text |> String.replace(@tagged_block, " ") |> said(prompter, cwd)
 
-  defp user_block(_tool_result_or_image, _speakers), do: []
+  defp user_block(_tool_result_or_image, _speakers, _cwd), do: []
 
-  defp assistant_block(%{"type" => "text", "text" => text}, {_prompter, answerer})
-       when is_binary(text) do
-    case clean(text) do
-      "" -> []
-      cleaned -> [%{"speaker" => answerer, "text" => cleaned}]
-    end
-  end
+  defp assistant_block(%{"type" => "text", "text" => text}, {_prompter, answerer}, cwd)
+       when is_binary(text),
+       do: said(text, answerer, cwd)
 
-  defp assistant_block(%{"type" => "tool_use", "name" => name} = block, _speakers)
+  defp assistant_block(%{"type" => "tool_use", "name" => name} = block, _speakers, _cwd)
        when is_binary(name) do
     tool = name |> String.split("__") |> List.last()
 
@@ -125,7 +127,24 @@ defmodule Glimpse.AgentLog do
     end
   end
 
-  defp assistant_block(_thinking_or_other, _speakers), do: []
+  defp assistant_block(_thinking_or_other, _speakers, _cwd), do: []
+
+  # A prompt or reply: Markdown to plain text, and runs if there is markup.
+  defp said(markdown, speaker, cwd) do
+    runs = markdown |> Markdown.runs(base: cwd) |> Markdown.truncate(@max_chars)
+
+    case Markdown.text(runs) do
+      "" ->
+        []
+
+      text ->
+        plain? =
+          Enum.all?(runs, &(not Map.has_key?(&1, "style"))) and not String.contains?(text, "\n")
+
+        utterance = %{"speaker" => speaker, "text" => text}
+        [if(plain?, do: utterance, else: Map.put(utterance, "runs", runs))]
+    end
+  end
 
   # The first useful input field: a description, a file's name, a query...
   defp summary(%{} = input) do

@@ -4,7 +4,10 @@
 // the house title font, upper case. The bottom line is the current one:
 // white, at `size`. Above it are the earlier lines, at 88 % of `size`, light
 // grey, darker the older they are. Quiet items (an agent's tool calls) are
-// smaller and dimmer. Scrolling (wheel or trackpad) moves the current
+// smaller and dimmer. Items can be styled runs (GlimpseRun): bold is
+// brighter, code is in a monospaced font as written, links are blue and
+// underlined, and "\n" ends a line. Clicking a link emits
+// `{"event": "open", "url": "..."}`. Scrolling (wheel or trackpad) moves the current
 // line by whole lines: a trackpad swipe one line per line height of travel,
 // a mouse wheel one line per notch. With `gapBetweenItems`, a blank line
 // separates items and is stepped over, never current. It draws no
@@ -37,7 +40,7 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
 
     let padding: CGFloat
 
-    private var items: [String]
+    private var items: [[GlimpseRun]]
     private let visibleLines: Int
     private let gapBetweenItems: Bool
     private var start: Start?
@@ -50,9 +53,12 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     private let currentLineHeight: CGFloat
     private let earlierLineHeight: CGFloat
 
-    /// Wrapped lines, the item each belongs to (-1 for a gap), and the width
-    /// they were wrapped to.
+    /// Wrapped lines (plain text and runs), the item each belongs to (-1 for
+    /// a gap), and the width they were wrapped to.
     private var lines: [String] = []
+    private var lineRuns: [[GlimpseRun]] = []
+    /// Where links were last drawn.
+    private var linkFrames: [(frame: NSRect, url: String)] = []
     private var lineItem: [Int] = []
     private var marks: Set<Int> = []
     private var wrappedWidth: CGFloat = -1
@@ -77,12 +83,18 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     private static let tenWords = "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN"
     static let lineSpacing: CGFloat = 1.35
 
-    init(items: [String], visibleLines: Int, size: CGFloat,
+    convenience init(items: [String], visibleLines: Int, size: CGFloat,
+                     gapBetweenItems: Bool = false, start: Start = .firstLine) {
+        self.init(runs: items.map { [GlimpseRun(text: $0)] }, visibleLines: visibleLines, size: size,
+                  gapBetweenItems: gapBetweenItems, start: start)
+    }
+
+    init(runs: [[GlimpseRun]], visibleLines: Int, size: CGFloat,
          gapBetweenItems: Bool = false, start: Start = .firstLine, input: Bool = false,
          quiet: Set<Int> = []) {
         hasInput = input
         self.quiet = quiet
-        self.items = items
+        self.items = runs
         self.visibleLines = max(visibleLines, 1)
         self.gapBetweenItems = gapBetweenItems
         self.start = start
@@ -126,6 +138,7 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     override func draw(_ dirtyRect: NSRect) {
         wrapIfNeeded()
         drawnLines = []
+        linkFrames = []
         drawInput()
         guard !lines.isEmpty else { return }
 
@@ -140,14 +153,13 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
             let height = isQuiet ? quietLineHeight : age == 0 ? currentLineHeight : earlierLineHeight
             guard age == 0 || bottom + height <= bounds.height - padding / 2 else { break }
             let white = age == 0 ? 1 : earlierWhite(age: age)
-            draw(line: line, font: font, color: NSColor(white: isQuiet ? white * 0.55 : white, alpha: 1),
-                 bottom: bottom, lineHeight: height)
+            draw(line: line, font: font, white: isQuiet ? white * 0.55 : white, bottom: bottom, lineHeight: height)
             bottom += height
             age += 1
         }
     }
 
-    private func draw(line index: Int, font: NSFont, color: NSColor, bottom: CGFloat, lineHeight: CGFloat) {
+    private func draw(line index: Int, font: NSFont, white: CGFloat, bottom: CGFloat, lineHeight: CGFloat) {
         let frame = NSRect(x: padding, y: bottom, width: bounds.width - 2 * padding, height: lineHeight)
         drawnLines.append((index, frame))
         if selection?.contains(index) == true {
@@ -155,15 +167,26 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
             frame.insetBy(dx: -padding / 3, dy: 0).fill()
         }
 
-        // Centre the glyph box vertically in its line.
+        // Centre the glyph box vertically in its line; runs share its baseline.
         let origin = NSPoint(x: padding, y: bottom + (lineHeight - Self.height(of: font)) / 2)
-        (GlimpseFonts.titleText(lines[index]) as NSString)
-            .draw(at: origin, withAttributes: [.font: font, .foregroundColor: color])
+        let baseline = origin.y - font.descender
+        var x = origin.x
+        for run in lineRuns[index] {
+            let attributes = self.attributes(run, font: font, white: white)
+            let text = Self.shown(run) as NSString
+            let runFont = attributes[.font] as! NSFont
+            text.draw(at: NSPoint(x: x, y: baseline + runFont.descender), withAttributes: attributes)
+            let width = text.size(withAttributes: attributes).width
+            if run.style == .link, let url = run.url {
+                linkFrames.append((NSRect(x: x, y: bottom, width: width, height: lineHeight), url))
+            }
+            x += width
+        }
 
         if isMarked(line: index) {
             let radius = (font.capHeight * 0.18).rounded()
-            let centre = NSPoint(x: padding / 2, y: origin.y - font.descender + font.capHeight / 2)
-            color.setFill()
+            let centre = NSPoint(x: padding / 2, y: baseline + font.capHeight / 2)
+            NSColor(white: white, alpha: 1).setFill()
             NSBezierPath(ovalIn: NSRect(x: centre.x - radius, y: centre.y - radius,
                                         width: 2 * radius, height: 2 * radius)).fill()
         }
@@ -182,6 +205,46 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         return 0.82 - 0.34 * fraction
     }
 
+    // MARK: - Styles
+
+    /// A run's text as drawn: code as written, the rest in capitals.
+    private static func shown(_ run: GlimpseRun) -> String {
+        run.style == .code ? run.text : GlimpseFonts.titleText(run.text)
+    }
+
+    private static func runFont(_ run: GlimpseRun, base: NSFont) -> NSFont {
+        run.style == .code ? .monospacedSystemFont(ofSize: (base.pointSize * 0.92).rounded(), weight: .medium) : base
+    }
+
+    /// How a run is drawn on a line of `font` whose plain text is `white`.
+    private func attributes(_ run: GlimpseRun, font: NSFont, white: CGFloat) -> [NSAttributedString.Key: Any] {
+        let tinted = { (red: CGFloat, green: CGFloat, blue: CGFloat) in
+            NSColor(calibratedRed: red * white, green: green * white, blue: blue * white, alpha: 1)
+        }
+        var attributes: [NSAttributedString.Key: Any] = [.font: Self.runFont(run, base: font)]
+        switch run.style {
+        case .plain:
+            attributes[.foregroundColor] = NSColor(white: white, alpha: 1)
+        case .bold:
+            let color = NSColor(white: min(white * 1.15 + 0.05, 1), alpha: 1)
+            attributes[.foregroundColor] = color
+            attributes[.strokeColor] = color
+            attributes[.strokeWidth] = -4.0
+        case .code:
+            attributes[.foregroundColor] = tinted(0.82, 0.94, 0.86)
+        case .link:
+            let color = tinted(0.55, 0.78, 1.0)
+            attributes[.foregroundColor] = color
+            attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+            attributes[.underlineColor] = color.withAlphaComponent(0.6)
+        }
+        return attributes
+    }
+
+    private func width(of run: GlimpseRun, font: NSFont) -> CGFloat {
+        (Self.shown(run) as NSString).size(withAttributes: [.font: Self.runFont(run, base: font)]).width
+    }
+
     // MARK: - Wrapping
 
     private func wrapIfNeeded() {
@@ -189,6 +252,7 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         guard width > 0, width != wrappedWidth else { return }
         let fraction = lines.isEmpty ? 0 : CGFloat(current) / CGFloat(lines.count)
         lines = []
+        lineRuns = []
         lineItem = []
         wrapItems(from: 0, width: width)
         wrappedWidth = width
@@ -210,10 +274,12 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         for index in first..<items.count {
             if gapBetweenItems, index > 0 {
                 lines.append("")
+                lineRuns.append([])
                 lineItem.append(-1)
             }
             let wrapped = wrap(items[index], width: width, font: quiet.contains(index) ? quietFont : currentFont)
-            lines += wrapped
+            lines += wrapped.map { $0.map(\.text).joined() }
+            lineRuns += wrapped
             lineItem += Array(repeating: index, count: wrapped.count)
         }
     }
@@ -222,6 +288,10 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     /// newest line was current, the new newest line becomes current, so a
     /// followed transcript moves along.
     func append(_ newItems: [String], quiet quietOnes: Set<Int> = []) {
+        append(runs: newItems.map { [GlimpseRun(text: $0)] }, quiet: quietOnes)
+    }
+
+    func append(runs newItems: [[GlimpseRun]], quiet quietOnes: Set<Int> = []) {
         guard !newItems.isEmpty else { return }
         let first = items.count
         items += newItems
@@ -234,22 +304,73 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
     }
 
     /// Greedy word wrap, measured in `font` (the current line's, the larger,
-    /// for normal items) so a line fits whichever size it is drawn at. A word
-    /// wider than the line gets a line of its own.
-    private func wrap(_ text: String, width: CGFloat, font: NSFont) -> [String] {
-        var result: [String] = []
-        var line = ""
-        for word in text.split(separator: " ", omittingEmptySubsequences: true) {
-            let candidate = line.isEmpty ? String(word) : line + " " + word
-            if line.isEmpty || measure(candidate, font: font) <= width {
-                line = candidate
-            } else {
-                result.append(line)
-                line = String(word)
+    /// for normal items) so a line fits whichever size it is drawn at. "\n"
+    /// ends a line; a word wider than the line gets a line of its own.
+    private func wrap(_ runs: [GlimpseRun], width: CGFloat, font: NSFont) -> [[GlimpseRun]] {
+        var result: [[GlimpseRun]] = []
+        for paragraph in Self.paragraphs(runs) {
+            var line: [GlimpseRun] = []
+            var lineWidth: CGFloat = 0
+            for word in Self.words(paragraph) {
+                let wordWidth = word.reduce(0) { $0 + self.width(of: $1, font: font) }
+                guard let last = line.last else {
+                    (line, lineWidth) = (word, wordWidth)
+                    continue
+                }
+                // A space inside a link (or bold, code) keeps its style.
+                let space = last.styled(like: word[0])
+                    ? GlimpseRun(text: " ", style: last.style, url: last.url) : GlimpseRun(text: " ")
+                let spaceWidth = self.width(of: space, font: font)
+                if lineWidth + spaceWidth + wordWidth <= width {
+                    line += [space] + word
+                    lineWidth += spaceWidth + wordWidth
+                } else {
+                    result.append(Self.merged(line))
+                    (line, lineWidth) = (word, wordWidth)
+                }
+            }
+            if !line.isEmpty { result.append(Self.merged(line)) }
+        }
+        return result
+    }
+
+    /// Runs split at "\n".
+    private static func paragraphs(_ runs: [GlimpseRun]) -> [[GlimpseRun]] {
+        var paragraphs: [[GlimpseRun]] = [[]]
+        for run in runs {
+            for (index, part) in run.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                if index > 0 { paragraphs.append([]) }
+                if !part.isEmpty { paragraphs[paragraphs.count - 1].append(GlimpseRun(text: String(part), style: run.style, url: run.url)) }
             }
         }
-        if !line.isEmpty { result.append(line) }
-        return result
+        return paragraphs
+    }
+
+    /// Words: runs split at spaces; a word can mix styles ("**bold**,").
+    private static func words(_ runs: [GlimpseRun]) -> [[GlimpseRun]] {
+        var words: [[GlimpseRun]] = []
+        var startsWord = true
+        for run in runs {
+            for (index, part) in run.text.split(separator: " ", omittingEmptySubsequences: false).enumerated() {
+                if index > 0 { startsWord = true }
+                guard !part.isEmpty else { continue }
+                if startsWord { words.append([]) }
+                startsWord = false
+                words[words.count - 1].append(GlimpseRun(text: String(part), style: run.style, url: run.url))
+            }
+        }
+        return words
+    }
+
+    /// Neighbouring runs of the same style joined.
+    private static func merged(_ runs: [GlimpseRun]) -> [GlimpseRun] {
+        runs.reduce(into: []) { result, run in
+            if let last = result.last, last.styled(like: run) {
+                result[result.count - 1].text += run.text
+            } else {
+                result.append(run)
+            }
+        }
     }
 
     private func measure(_ text: String, font: NSFont? = nil) -> CGFloat {
@@ -270,6 +391,10 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
             focusInput()
             return
         }
+        if event.clickCount == 1, let url = link(at: point) {
+            GlimpseHost.emit(["event": "open", "url": url])
+            return
+        }
         guard let line = textLine(at: point) else { return }
         if event.clickCount >= 2 {
             let item = lineItem[line]
@@ -280,6 +405,22 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
             selection = line...line
         }
         needsDisplay = true
+    }
+
+    private func link(at point: NSPoint) -> String? {
+        linkFrames.first { $0.frame.contains(point) }?.url
+    }
+
+    // A pointing hand over links.
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect],
+                                       owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        (link(at: convert(event.locationInWindow, from: nil)) == nil ? NSCursor.arrow : NSCursor.pointingHand).set()
     }
 
     override func mouseDragged(with event: NSEvent) {

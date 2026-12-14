@@ -21,6 +21,20 @@ entries there if one is created, and link it from the README.
 **Why:** The user's choice of MapKit; Nominatim fills its gaps for named buildings without a key. Right-drag frees left-drag for content that needs it.
 **Revisit if:** Street names must go, or a custom style is wanted: switch to MapLibre.
 
+## 2026-12-10: Markdown in agent windows; clicked links open in a glimpse
+
+> **User prompt**
+> Parse markdown for agent transcripts (links, etc). Make links open in a glimpse.
+
+**Context:** Claude's replies are Markdown; the agent window showed the raw text with marks stripped, and links could not be followed.
+**Options considered:**
+- Parse Markdown in the Swift helper: one place, but untested and Swift-only.
+- Parse in Elixir into styled runs (`Glimpse.Markdown`) and draw the runs in the shared view: testable, and any text glimpse can send runs.
+- For source-file links: a generated HTML page with line numbers in the web glimpse (built, then dropped at the user's request: a source glimpse will come later).
+**Decision:** Elixir parses into runs (`text`, `style` bold/code/link, `url`); utterances carry `"runs"` when there is markup. `GlimpseStepTextView` wraps and draws runs (bold brighter, code monospaced in its own case, links blue and underlined) and emits `{"event": "open", "url"}` on a click. The daemon picks the glimpse (`Glimpse.Links`: video, image or web) and opens it 40 points below and right of the window. Relative links resolve against the session's `cwd`.
+**Why:** Same pattern as the rest of the daemon: decisions in Elixir, drawing in Swift. Decided by Claude; source files left out by the user.
+**Revisit if:** A source glimpse exists (route code files to it), or links need opening in the browser instead.
+
 ## 2026-12-10: Agent tool calls drawn quietly; earlier lines lighter
 
 > **User prompt** (typed in the agent window)
