@@ -303,6 +303,43 @@ final class GlimpseStepTextView: NSView, GlimpseMouseTarget {
         needsDisplay = true
     }
 
+    /// Replaces the last item, for text revised as it arrives (speech being
+    /// transcribed). Moves along with it if its last line was current.
+    func replaceLast(runs: [GlimpseRun]) {
+        guard !items.isEmpty else { return append(runs: [runs]) }
+        replace([items.count - 1: runs])
+    }
+
+    /// Replaces items by index (relabelling them, say), keeping the current
+    /// line in place, or at the end if it was there.
+    func replace(_ changes: [Int: [GlimpseRun]]) {
+        let changes = changes.filter { items.indices.contains($0.key) }
+        guard let first = changes.keys.min() else { return }
+        for (index, runs) in changes {
+            items[index] = runs
+            quiet.remove(index)
+        }
+        guard wrappedWidth > 0 else { return }
+        let wasAtEnd = lines.isEmpty || current >= textLine(from: lines.count - 1, step: -1)
+        let currentItem = lines.indices.contains(current) ? lineItem[current] : -1
+        // wrapItems adds the gap before the item again.
+        let gap = gapBetweenItems && first > 0 ? 1 : 0
+        let keep = (lineItem.firstIndex(of: first) ?? lines.count) - gap
+        lines.removeSubrange(keep...)
+        lineRuns.removeSubrange(keep...)
+        lineItem.removeSubrange(keep...)
+        wrapItems(from: first, width: wrappedWidth)
+        if wasAtEnd, !lines.isEmpty {
+            current = textLine(from: lines.count - 1, step: -1)
+        } else if currentItem >= first, let line = lineItem.firstIndex(of: currentItem) {
+            current = line
+        }
+        current = min(current, max(lines.count - 1, 0))
+        selection = nil
+        anchor = nil
+        needsDisplay = true
+    }
+
     /// Greedy word wrap, measured in `font` (the current line's, the larger,
     /// for normal items) so a line fits whichever size it is drawn at. "\n"
     /// ends a line; a word wider than the line gets a line of its own.

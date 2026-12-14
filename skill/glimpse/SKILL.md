@@ -163,6 +163,20 @@ Each prints the window's `socket`. Read with
 `nvim --server SOCKET --remote-expr EXPR`, e.g. `join(getline(1, '$'), "\n")`
 or `line('.')`. Use it to walk the user through code, or to edit with them.
 
+## Live speech from the microphone
+
+`glimpse open listen --save FILE [--locale en-GB] [--speakers N]` transcribes
+the microphone live on the Mac, shown as it is spoken, each phrase labelled
+`Speaker N` by voice. Use it when the user wants captions or wants you to
+hear what is said in the room. Read FILE (`[HH:MM:SS] Speaker 2: text` lines,
+in your scratch folder) to know what was said.
+
+Work out who is who from what is said (names used, "when I did the fitting",
+a meeting's notes) and label them: `act ID name Joe --speaker 2`. If one
+person shows as two speakers: `act ID merge --speaker 3 --into 1`. Both
+relabel past lines and FILE. `pause` and `resume` turn the microphone off and
+on; close the window when done.
+
 ## Google Drive images and videos
 
 Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:

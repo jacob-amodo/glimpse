@@ -6,6 +6,10 @@ defmodule Mix.Tasks.Compile.Swift do
   folder's `.swift` files together with `native/Shared`. A helper is rebuilt
   only when one of its sources is newer than the executable. Needs `swiftc`
   (Xcode Command Line Tools).
+
+  A folder's `Info.plist`, if it has one, is embedded in the executable (its
+  `__TEXT,__info_plist` section), for privacy prompts such as the
+  microphone's, which macOS refuses without a usage description.
   """
 
   use Mix.Task.Compiler
@@ -37,13 +41,23 @@ defmodule Mix.Tasks.Compile.Swift do
     sources =
       Path.wildcard(Path.join(dir, "*.swift")) ++ Path.wildcard(Path.join(@shared_dir, "*.swift"))
 
+    plist = Path.join(dir, "Info.plist")
+    plists = if File.exists?(plist), do: [plist], else: []
     out = Path.join(@out_dir, name)
 
-    if Mix.Utils.stale?(sources, [out]) do
+    if Mix.Utils.stale?(sources ++ plists, [out]) do
       Mix.shell().info("Compiling Swift helper #{name}")
 
+      embed =
+        Enum.flat_map(
+          plists,
+          &~w(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker #{&1})
+        )
+
       {output, status} =
-        System.cmd("swiftc", @swiftc_flags ++ ["-o", out | sources], stderr_to_stdout: true)
+        System.cmd("swiftc", @swiftc_flags ++ embed ++ ["-o", out | sources],
+          stderr_to_stdout: true
+        )
 
       if status == 0, do: :ok, else: {:error, diagnostic(name, dir, output)}
     else
