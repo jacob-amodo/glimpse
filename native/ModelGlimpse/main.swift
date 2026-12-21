@@ -9,17 +9,12 @@
 
 import AppKit
 
-struct Mesher: Decodable {
-    let uv: String
-    let script: String
-}
-
 struct ModelContent: Decodable {
     let path: String
     let name: String
     let format: String
     let spin: Bool
-    let mesher: Mesher?
+    let mesher: GlimpseOCCT?
 }
 
 /// Exact solid properties printed by the STEP script.
@@ -30,26 +25,10 @@ struct SolidStats: Decodable {
 }
 
 /// Meshes a STEP file into a temporary STL; returns it and the solid's stats.
-func meshSTEP(_ path: String, with mesher: Mesher) throws -> (URL, SolidStats?) {
+func meshSTEP(_ path: String, with mesher: GlimpseOCCT) throws -> (URL, SolidStats?) {
     let out = FileManager.default.temporaryDirectory
         .appendingPathComponent("glimpse-model-\(ProcessInfo.processInfo.processIdentifier).stl")
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: mesher.uv)
-    process.arguments = ["run", "--no-project", "--quiet", "--python", "3.12", "--with", "cadquery-ocp-novtk",
-                         "python", "-I", mesher.script, path, out.path]
-    let stdout = Pipe(), stderr = Pipe()
-    process.standardOutput = stdout
-    process.standardError = stderr
-    process.standardInput = FileHandle.nullDevice
-    try process.run()
-    let output = stdout.fileHandleForReading.readDataToEndOfFile()
-    let errors = stderr.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    guard process.terminationStatus == 0 else {
-        let message = String(data: errors, encoding: .utf8)?
-            .split(whereSeparator: \.isNewline).last.map(String.init) ?? "unknown error"
-        throw ModelError("Cannot mesh the STEP file: \(message)")
-    }
+    let output = try mesher.run([path, out.path])
     let line = output.split(separator: UInt8(ascii: "\n")).last.map { Data($0) } ?? Data()
     return (out, try? JSONDecoder().decode(SolidStats.self, from: line))
 }

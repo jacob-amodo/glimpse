@@ -171,6 +171,12 @@ the user drags to rotate and scrolls to zoom. Use it whenever a CAD part or
 print is discussed. Turn it on its id: `view front|back|left|right|top|bottom|iso`,
 `spin [--stop]`.
 
+`glimpse open drawing FILE.step [--hidden]` shows the same part as drawing
+views (front, top, right in third angle, isometric), without border or
+title block; `hidden [--off]` toggles dashed hidden lines, `focus
+front|top|right|iso|all` flies to a view while you talk about it. Use it when the
+discussion is about a part's geometry or its manufacture drawing.
+
 ## Google Drive images and videos
 
 Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:

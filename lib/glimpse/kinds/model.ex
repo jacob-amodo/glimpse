@@ -30,7 +30,7 @@ defmodule Glimpse.Kinds.Model do
 
   @behaviour Glimpse
 
-  alias Glimpse.Paths
+  alias Glimpse.OCCT
 
   @keys ~w(path spin)
   @views ~w(iso front back left right top bottom)
@@ -136,15 +136,7 @@ defmodule Glimpse.Kinds.Model do
   defp mesher("stl"), do: {:ok, nil}
 
   defp mesher("step") do
-    case Paths.executable("uv") do
-      nil ->
-        {:error,
-         "model: STEP files need uv (to run OpenCASCADE), not found in PATH or ~/.local/bin"}
-
-      uv ->
-        {:ok,
-         %{"uv" => uv, "script" => Application.app_dir(:glimpse, "priv/scripts/step_mesh.py")}}
-    end
+    with {:error, reason} <- OCCT.runner("step_mesh.py"), do: {:error, "model: " <> reason}
   end
 
   defp only_keys(params) do
