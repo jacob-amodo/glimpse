@@ -4,7 +4,8 @@
 //    "projector": {"uv": "/path/uv", "script": "/path/step_views.py"}}
 // The views are projected by the script behind a loading overlay; a failure
 // turns the overlay into a steady message.
-// Commands: {"cmd": "hidden", "on": true | false}.
+// Commands: {"cmd": "hidden", "on": true | false},
+//           {"cmd": "focus", "view": "front" | "top" | "right" | "iso" | "all"}.
 
 import AppKit
 
@@ -35,7 +36,13 @@ GlimpseHost.run(DrawingContent.self) { content in
     }
 
     let onCommand: ([String: Any]) -> Void = { command in
-        if command["cmd"] as? String == "hidden" { view.setHidden(command["on"] as? Bool ?? true) }
+        switch command["cmd"] as? String {
+        case "hidden": view.setHidden(command["on"] as? Bool ?? true)
+        case "focus":
+            let name = command["view"] as? String
+            view.focus(name == "all" ? nil : name)
+        default: break
+        }
     }
     let size = NSSize(width: 860, height: 640)
     stack.frame = NSRect(origin: .zero, size: size)

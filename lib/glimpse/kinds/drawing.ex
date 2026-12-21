@@ -3,8 +3,10 @@ defmodule Glimpse.Kinds.Drawing do
   Drawing glimpse: a STEP part as the views of its Amodo manufacture drawing,
   on the frosted panel: front, top and right in third-angle position at one
   scale, plus an isometric, each labelled. No sheet border, title block,
-  notes or dimensions. Scroll or pinch zooms, drag pans, double-click fits;
-  a right-drag moves the window.
+  notes or dimensions. The lines trace themselves in; under the pointer,
+  dashed projection lines run to the same point in the other views. Click a
+  view to fly to it, click again to fly back; scroll or pinch zooms, drag
+  pans; a right-drag moves the window.
 
   The views come from OpenCASCADE hidden-line removal in
   `priv/scripts/step_views.py` (see `Glimpse.OCCT`), the same projection as
@@ -21,6 +23,8 @@ defmodule Glimpse.Kinds.Drawing do
   ## Actions
 
     * `hidden [--off]`: `{"cmd": "hidden", "on": bool}`; hidden lines on or off.
+    * `focus VIEW`: `{"cmd": "focus", "view": VIEW}`; flies to `front`, `top`,
+      `right` or `iso`, or back to `all`.
   """
 
   @behaviour Glimpse
@@ -28,6 +32,7 @@ defmodule Glimpse.Kinds.Drawing do
   alias Glimpse.OCCT
 
   @keys ~w(path hidden)
+  @views ~w(front top right iso all)
   @max_bytes 500_000_000
 
   @impl true
@@ -54,9 +59,18 @@ defmodule Glimpse.Kinds.Drawing do
   def cli_switches, do: [hidden: :boolean]
 
   @impl true
-  def actions, do: [{"hidden", [], [off: :boolean]}]
+  def actions, do: [{"hidden", [], [off: :boolean]}, {"focus", [{"view", :string}], []}]
 
   @impl true
+  def act("focus", %{"view" => view} = params, _content) when map_size(params) == 1 do
+    if view in @views,
+      do: {:ok, %{"cmd" => "focus", "view" => view}, %{"focus" => view}},
+      else: {:error, "drawing: focus is one of #{Enum.join(@views, ", ")}, got #{inspect(view)}"}
+  end
+
+  def act("focus", _params, _content),
+    do: {:error, "drawing: focus needs a view: #{Enum.join(@views, ", ")}"}
+
   def act("hidden", params, _content) do
     case params do
       %{"off" => off} when is_boolean(off) and map_size(params) == 1 ->

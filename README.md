@@ -272,11 +272,15 @@ gives exact volume, area and solid count.
 A STEP part as the views of its manufacture drawing, as the amodo-drawings
 skill derives them: front, top and right in third-angle position at one
 scale, plus an isometric, each labelled. No border, title block, notes or
-dimensions. Scroll or pinch zooms, drag pans, double-click fits.
+dimensions. The lines trace themselves in on opening. Under the pointer,
+dashed projection lines run to the same point in the other views (Y turns
+at a 45° mitre). Click a view to fly to it, click again to fly back; scroll
+or pinch zooms, drag pans.
 
 ```bash
 glimpse open drawing ~/parts/bracket.step [--hidden]
 glimpse act drawing-1 hidden [--off]   # dashed hidden lines
+glimpse act drawing-1 focus top        # front, top, right, iso, all
 ```
 
 `priv/scripts/step_views.py` projects the views with OpenCASCADE polygonal

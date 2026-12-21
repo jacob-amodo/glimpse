@@ -53,7 +53,7 @@ defmodule Glimpse.Kinds.DrawingTest do
     end
   end
 
-  test "hidden lines on and off" do
+  test "hidden lines and focus" do
     assert Drawing.act("hidden", %{}, %{}) ==
              {:ok, %{"cmd" => "hidden", "on" => true}, %{"hidden" => true}}
 
@@ -61,6 +61,13 @@ defmodule Glimpse.Kinds.DrawingTest do
              {:ok, %{"cmd" => "hidden", "on" => false}, %{"hidden" => false}}
 
     assert {:error, _} = Drawing.act("hidden", %{"x" => 1}, %{})
+
+    assert Drawing.act("focus", %{"view" => "top"}, %{}) ==
+             {:ok, %{"cmd" => "focus", "view" => "top"}, %{"focus" => "top"}}
+
+    assert {:error, "drawing: focus is one of" <> _} =
+             Drawing.act("focus", %{"view" => "side"}, %{})
+
     assert {:error, "drawing: unknown action" <> _} = Drawing.act("zoom", %{}, %{})
   end
 end
