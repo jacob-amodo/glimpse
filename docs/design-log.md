@@ -4,6 +4,19 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-21: Agenda glimpse reads a JSON day written by Claude, not the calendar API
+
+> **User prompt**
+> Can you get my google calendar? Make a day overview glimpse, as a vertical line with events each with title and time, and in subtitle participants/location.
+
+**Context:** The events come from Google Calendar; the glimpse needs them in a form the helper can draw.
+**Options considered:**
+- Claude fetches through its Google Calendar connector and writes a small JSON file (no new credentials; works with any calendar source) vs. the daemon calling the Calendar API itself (reuses the Drive OAuth client, but adds a scope, sign-in and token handling).
+- Layout: events evenly spaced (legible, 15-minute standups don't collapse) vs. spaced by time (shows gaps, but short meetings crowd).
+**Decision:** JSON file parsed by `Glimpse.Agenda`; evenly spaced rows, with time conveyed by the times, the fade of past events, the lit current event and a pulsing now dot.
+**Why:** Keeps secrets out of the glimpse and the kind source-agnostic. Decided by Claude.
+**Revisit if:** the agenda should refresh by itself during the day (then follow the file, or fetch in the daemon).
+
 ## 2026-12-21: Drawing glimpse draws HLR views natively, sharing the OCCT runner
 
 > **User prompt**

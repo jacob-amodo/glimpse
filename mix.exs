@@ -20,7 +20,8 @@ defmodule Glimpse.MixProject do
         {"map-glimpse", "native/MapGlimpse"},
         {"vim-glimpse", "native/VimGlimpse"},
         {"model-glimpse", "native/ModelGlimpse"},
-        {"drawing-glimpse", "native/DrawingGlimpse"}
+        {"drawing-glimpse", "native/DrawingGlimpse"},
+        {"agenda-glimpse", "native/AgendaGlimpse"}
       ],
       escript: [main_module: Glimpse.CLI, path: "_build/escript/glimpse", app: nil],
       releases: [glimpse: [include_executables_for: [:unix]]],

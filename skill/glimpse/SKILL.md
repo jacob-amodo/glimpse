@@ -177,6 +177,24 @@ title block; `hidden [--off]` toggles dashed hidden lines, `focus
 front|top|right|iso|all` flies to a view while you talk about it. Use it when the
 discussion is about a part's geometry or its manufacture drawing.
 
+## A day's calendar
+
+For "what's on today/tomorrow", get the day's events from the Google
+Calendar connector, write them to a JSON file in the scratchpad and open
+`glimpse open agenda FILE`:
+
+```json
+{"date": "2026-12-21", "events": [
+  {"title": "Standup", "start": "2026-12-21T10:00:00Z", "end": "2026-12-21T10:15:00Z",
+   "location": "Google Meet", "people": ["Amanda Matthes"], "status": "accepted"},
+  {"title": "Holiday", "start": "2026-12-21"}]}
+```
+
+Times as the connector gives them (with offset); a date alone is all-day.
+`people` are names (from the email when there is no display name), without
+the user and group calendars; `status` is the user's own response. `focus N`
+highlights an event while you talk about it.
+
 ## Google Drive images and videos
 
 Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:

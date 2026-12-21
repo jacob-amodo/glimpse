@@ -267,6 +267,22 @@ normals across edges under 30°. STEP is meshed first by
 run with `uv run --python 3.12`, which fetches it on first use), which also
 gives exact volume, area and solid count.
 
+### Agenda glimpse
+
+A day's calendar on a vertical line: the day as the title, all-day events
+under it, then each event as a dot with its time on the left, its title on
+the right and its location and people below. Past events fade, the current
+one is lit, a pulsing dot marks now on today, declined events are struck
+through and tentative or unanswered ones have a hollow dot.
+
+```bash
+glimpse open agenda ~/day.json     # format: Glimpse.Agenda
+glimpse act agenda-1 focus 3       # highlight the 3rd event; 0 clears
+```
+
+Claude writes the JSON from the Google Calendar connector, so the glimpse
+needs no calendar access of its own.
+
 ### Drawing glimpse
 
 A STEP part as the views of its manufacture drawing, as the amodo-drawings
@@ -515,6 +531,10 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `native/VimGlimpse/VimView.swift` | Vim helper: draws the screen; keys, clicks and scrolling to Neovim |
 | `lib/glimpse/occt.ex` | Finds uv and an OpenCASCADE script in `priv/scripts` for a helper to run |
 | `native/Shared/GlimpseOCCT.swift` | Runs that script with uv; its output or its error |
+| `lib/glimpse/agenda.ex` | Parses a day's events from JSON: validated, all-day first, then by start |
+| `lib/glimpse/kinds/agenda.ex` | Agenda glimpse: reads the JSON file; focus an event |
+| `native/AgendaGlimpse/DayView.swift` | Agenda helper: the timeline, past and current events, the now mark |
+| `native/AgendaGlimpse/main.swift` | Agenda helper: sizes the window to the day, scrolls when it is longer |
 | `lib/glimpse/kinds/drawing.ex` | Drawing glimpse: STEP path, hidden lines |
 | `priv/scripts/step_views.py` | Hidden-line projection of front, top, right and isometric views |
 | `native/DrawingGlimpse/DrawingView.swift` | Drawing helper: third-angle layout, labels, zoom and pan |
