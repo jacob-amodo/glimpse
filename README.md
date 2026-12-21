@@ -248,6 +248,25 @@ Every action prints the window's Neovim socket. The helper runs
 `nvim --embed` and draws Neovim's screen itself from its UI protocol
 (MessagePack-RPC, line grids), so there is no terminal emulator in between.
 
+### Model glimpse
+
+A 3D part from an STL or STEP file on the frosted panel: its name in the top
+left, small stats in the bottom left (size, volume, surface area, solids,
+triangles). Drag to rotate, scroll or pinch to zoom; right-drag moves the
+window.
+
+```bash
+glimpse open model ~/parts/bracket.step [--spin]
+glimpse act model-1 view top        # iso, front, back, left, right, top, bottom
+glimpse act model-1 spin [--stop]   # turntable
+```
+
+The helper reads STL itself (binary or ASCII; units taken as mm) and smooths
+normals across edges under 30°. STEP is meshed first by
+`priv/scripts/step_mesh.py` (OpenCASCADE via the `cadquery-ocp-novtk` wheel,
+run with `uv run --python 3.12`, which fetches it on first use), which also
+gives exact volume, area and solid count.
+
 ### Google Drive
 
 The video and image glimpses take Google Drive links. Videos stream at any
@@ -475,6 +494,11 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `native/VimGlimpse/MsgPack.swift` | Vim helper: MessagePack encoding and stream decoding |
 | `native/VimGlimpse/VimScreen.swift` | Vim helper: Neovim's screen from `redraw` events (grid, highlights, cursor) |
 | `native/VimGlimpse/VimView.swift` | Vim helper: draws the screen; keys, clicks and scrolling to Neovim |
+| `lib/glimpse/kinds/model.ex` | Model glimpse: STL or STEP path, uv and the meshing script; view, spin |
+| `priv/scripts/step_mesh.py` | Meshes STEP into STL with OpenCASCADE; prints solids, volume, area |
+| `native/ModelGlimpse/STL.swift` | Model helper: reads STL; size, volume, area; smoothed normals |
+| `native/ModelGlimpse/ModelView.swift` | Model helper: SceneKit view, camera views, turntable, name and stats |
+| `native/ModelGlimpse/main.swift` | Model helper: meshes STEP behind the loading overlay, then shows it |
 | `native/EmailGlimpse/EmailView.swift` | Email helper: fixed header above the step text |
 | `priv/fonts/` | Font files the helpers load |
 | `bin/glimpse` | CLI wrapper: runs the escript with the pinned Erlang |

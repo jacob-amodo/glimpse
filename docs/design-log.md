@@ -4,6 +4,19 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-21: Model glimpse in SceneKit; STEP meshed by OpenCASCADE through uv
+
+> **User prompt**
+> Create a glimpse for STEP/STL 3D files, that supports rotation, zoom, and has the name, and in the lower right or left corner small stats
+
+**Context:** STL is a mesh macOS can draw; STEP is a solid (B-rep) that must be triangulated first, and nothing in macOS reads it.
+**Options considered:**
+- STEP: OpenCASCADE in Python (`cadquery-ocp-novtk` wheel, run by `uv`, already in the user's cache) vs. linking KiCad's bundled OCCT dylibs from Swift (no Swift API, fragile paths) vs. FreeCAD or gmsh (not installed).
+- Rendering: SceneKit (built-in orbit camera, scroll and pinch zoom, not deprecated in this SDK) vs. RealityKit (newer, but camera controls need SwiftUI and are thinner on macOS).
+**Decision:** SceneKit with its turntable camera controller; STL parsed in Swift (stats from the mesh, normals smoothed under 30°); STEP meshed by `priv/scripts/step_mesh.py` (deflection 0.05 % of the part's size) behind the loading overlay, with exact volume, area and solids from OCCT. Z is up, as in CAD.
+**Why:** No new build dependency for the helper; STEP costs about half a second once the wheel is cached. Decided by Claude.
+**Revisit if:** STEP colours or assembly structure are wanted (read them through XCAF), or SceneKit is deprecated.
+
 ## 2026-12-14: Vim glimpse draws Neovim's UI protocol itself
 
 > **User prompt**
