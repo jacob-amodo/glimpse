@@ -163,6 +163,14 @@ Each prints the window's `socket`. Read with
 `nvim --server SOCKET --remote-expr EXPR`, e.g. `join(getline(1, '$'), "\n")`
 or `line('.')`. Use it to walk the user through code, or to edit with them.
 
+## 3D parts (STL, STEP)
+
+`glimpse open model FILE [--spin]` shows a part from a `.stl`, `.step` or
+`.stp` file with its name and stats (size in mm, volume, area, triangles);
+the user drags to rotate and scrolls to zoom. Use it whenever a CAD part or
+print is discussed. Turn it on its id: `view front|back|left|right|top|bottom|iso`,
+`spin [--stop]`.
+
 ## Google Drive images and videos
 
 Pass a Drive link (`https://drive.google.com/file/d/ID/...`) as the source:
