@@ -267,6 +267,21 @@ normals across edges under 30°. STEP is meshed first by
 run with `uv run --python 3.12`, which fetches it on first use), which also
 gives exact volume, area and solid count.
 
+### Drawing glimpse
+
+A STEP part as the views of its manufacture drawing, as the amodo-drawings
+skill derives them: front, top and right in third-angle position at one
+scale, plus an isometric, each labelled. No border, title block, notes or
+dimensions. Scroll or pinch zooms, drag pans, double-click fits.
+
+```bash
+glimpse open drawing ~/parts/bracket.step [--hidden]
+glimpse act drawing-1 hidden [--off]   # dashed hidden lines
+```
+
+`priv/scripts/step_views.py` projects the views with OpenCASCADE polygonal
+hidden-line removal, run like the model glimpse's mesher (`Glimpse.OCCT`).
+
 ### Google Drive
 
 The video and image glimpses take Google Drive links. Videos stream at any
@@ -494,6 +509,12 @@ documented in [lib/glimpse.ex](lib/glimpse.ex).
 | `native/VimGlimpse/MsgPack.swift` | Vim helper: MessagePack encoding and stream decoding |
 | `native/VimGlimpse/VimScreen.swift` | Vim helper: Neovim's screen from `redraw` events (grid, highlights, cursor) |
 | `native/VimGlimpse/VimView.swift` | Vim helper: draws the screen; keys, clicks and scrolling to Neovim |
+| `lib/glimpse/occt.ex` | Finds uv and an OpenCASCADE script in `priv/scripts` for a helper to run |
+| `native/Shared/GlimpseOCCT.swift` | Runs that script with uv; its output or its error |
+| `lib/glimpse/kinds/drawing.ex` | Drawing glimpse: STEP path, hidden lines |
+| `priv/scripts/step_views.py` | Hidden-line projection of front, top, right and isometric views |
+| `native/DrawingGlimpse/DrawingView.swift` | Drawing helper: third-angle layout, labels, zoom and pan |
+| `native/DrawingGlimpse/main.swift` | Drawing helper: projects behind the loading overlay, then shows the views |
 | `lib/glimpse/kinds/model.ex` | Model glimpse: STL or STEP path, uv and the meshing script; view, spin |
 | `priv/scripts/step_mesh.py` | Meshes STEP into STL with OpenCASCADE; prints solids, volume, area |
 | `native/ModelGlimpse/STL.swift` | Model helper: reads STL; size, volume, area; smoothed normals |

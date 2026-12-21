@@ -4,6 +4,19 @@ Hard decisions for Glimpse (formerly ClaudeDisplay), newest first. Kept in the r
 design log for this project was found in Notion (project code PDEV); move these
 entries there if one is created, and link it from the README.
 
+## 2026-12-21: Drawing glimpse draws HLR views natively, sharing the OCCT runner
+
+> **User prompt**
+> Using the knowledge from /amodo-drawings:amodo-drawings , create a glimpse with the same views, but no border or text fields (text of the drawing /views itself are exempt)
+
+**Context:** The amodo-drawings skill derives a drawing's views from the solid with OCCT hidden-line removal and lays them out in third angle on an Amodo sheet.
+**Options considered:**
+- Run the skill's `drawing` CLI and show its SVG (needs build123d and the plugin's install path; brings the sheet we must strip) vs. our own script with the same projection (`HLRBRep_PolyAlgo`, same camera frames, visible plus tangent edges) and native drawing.
+- Views: the skill's fixed set (front, top, right, isometric) vs. also sections (part-specific; need a chosen plane).
+**Decision:** `priv/scripts/step_views.py` prints polylines per view; the Swift helper places them in third angle at one scale and labels each, on the frosted panel, with zoom and pan. Sections left out. The uv runner is shared by model and drawing (`Glimpse.OCCT`, `GlimpseOCCT.swift`).
+**Why:** No dependency on the plugin's location or build123d; lines stay crisp at any zoom. Decided by Claude.
+**Revisit if:** sections or dimensions are wanted on the glimpse.
+
 ## 2026-12-21: Model glimpse in SceneKit; STEP meshed by OpenCASCADE through uv
 
 > **User prompt**
